@@ -7,4 +7,5 @@ __pycache__/
 .ipynb_checkpoints/
 
 # Private project logbook for the user (never pushed)
+LOGBUCH.md
 LOGBOOK.md
