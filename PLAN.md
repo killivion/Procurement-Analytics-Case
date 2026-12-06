@@ -60,7 +60,7 @@ Status-Werte: ✅ entschieden, 🔶 Vorschlag (bestätigen), ❓ offen.
 | E7 | **Metriken:** PR-AUC und ROC-AUC, Recall bei fester Prüfkapazität (Top-k % der POs), dazu ein kostenbasierter Schwellenwert, der direkt den €-Wert ergibt. | 🔶 | Unausgewogene Klassen. Den CFO interessiert der €-Betrag, nicht der F1-Score. |
 | E8 | **`risk_score` (LFA1)** verwenden, aber Herkunft als Annahme kennzeichnen (Stammdaten, keine Ableitung aus Vorfällen). | 🔶 | Korreliert mit der Lieferanten-Quote (r = 0,57), ist aber kein Spiegel davon (viel Streuung, `fig09`). Plausibel als Stammdaten-Attribut. Leakage-Risiko, falls er aus Vorfällen berechnet wird → Kunde fragen. |
 | E9 | Wert einer PO = Σ `menge × price` (`price` = Stückpreis). | 🔶 | Annahme, die mit den Daten plausibilisiert wird. |
-| E10 | Sprache von Folien und Vortrag | ❓ | Der Master ist auf Englisch. Klären bzw. Englisch als Default. |
+| E10 | **Folien auf Englisch.** | ✅ 06.12. | Entscheidung des Users; der Master ist englisch. Der Vortrag kann auf Deutsch sein. |
 | E11 | **Scope: nur POs mit ≥ 1 Position** (4.268 von 5.000). | ✅ 06.12. | 732 POs haben keine Positionen und kein einziges Event: leere bzw. nie ausgeführte Belege. Mit ihnen lernt das Modell die triviale Regel „keine Positionen = sicher“, und alle Metriken wären aufgebläht. In Produktion werden sie nicht gescort. |
 | E12 | **PO-Texte sind Features**, unter der Annahme, dass sie bei Anlage geschrieben und später nicht editiert werden. | 🔶 Kunde bestätigen | 19 Risiko-Hinweis-Sätze (DE/EN) in `header_text`/`item_text` erklären 97 % der riskanten POs. Jede PO mit Hinweis wurde riskant, ohne Hinweis nur 0,6 % (`fig12`). In SAP sind Texte nachträglich änderbar; dann wäre es Leakage. Im Vortrag offen als Annahme nennen. |
 
@@ -111,7 +111,7 @@ Status-Werte: ✅ entschieden, 🔶 Vorschlag (bestätigen), ❓ offen.
 
 ## 9. Offene Punkte
 
-- E8 `risk_score` (Herkunft), E10 Sprache.
+- E8 `risk_score` (Herkunft).
 - E12: Werden PO-Texte bei Anlage geschrieben oder auch nachträglich ergänzt? Das ist die wichtigste Frage an den Kunden.
 - Setup: `torch` braucht eine neuere Visual C++ Runtime (installiert ist 14.26). Nötig ab P3 (Embeddings).
 - Kostenannahmen für den Business Case: Kosten je Verzögerung, Qualitätsproblem bzw. Eskalation. Diese werden begründet angenommen und als Annahme markiert.
