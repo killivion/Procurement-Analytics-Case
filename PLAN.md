@@ -51,16 +51,18 @@ Status-Werte: ✅ entschieden, 🔶 Vorschlag (bestätigen), ❓ offen.
 
 | ID | Entscheidung | Status | Begründung |
 |---|---|---|---|
-| E1 | **Label:** PO = 1, wenn ≥ 1 Problem-Event (`LATE_DELIVERY`, `QUALITY_ISSUE`, `VENDOR_NOT_RESPONDING`) mit Severity ≥ s auftritt. Default s = 3 (13,2 % riskant), Sensitivität für s = 1…4 berichten. | 🔶 | Die Severity ist nur bei Problem-Events > 1. Mit s ≥ 3 werden kleine Störungen ausgeschlossen, die keine Eskalation rechtfertigen. Endgültige Wahl nach EDA und Business Case. |
+| E1 | **Label:** PO = 1, wenn ≥ 1 Problem-Event (`LATE_DELIVERY`, `QUALITY_ISSUE`, `VENDOR_NOT_RESPONDING`) mit Severity ≥ 3 auftritt. 15,4 % riskant (659 von 4.268 POs im Scope). Sensitivität s = 1…5 im Notebook (`fig06`). | ✅ 06.12. | Kleine Störungen (1–2) rechtfertigen keine Eskalation. ≥ 3 ist der natürliche Bruch in den Daten: POs mit Risiko-Hinweis im Text haben genau Severity 3–5, alle anderen fast nur 0–2 (`fig12`). Das Lieferanten-Signal ist bei ≥ 3 schärfer (×2,7 statt ×1,6). |
 | E2 | **Vorhersagezeitpunkt = PO-Anlage (`bedat`).** Features nur aus EKKO, EKPO, LFA1 und der Historie *früherer* POs. | ✅ | Der Nutzen ist hier am größten: Es bleibt Zeit für einen Alternativlieferanten oder Safety Stock. Gleichzeitig wird Leakage ausgeschlossen. |
 | E3 | **Event-Kommentare sind kein Feature der Ziel-PO.** Erlaubt ist nur die aggregierte Lieferanten-Historie aus Events, die vor `bedat` lagen. | ✅ | Das Label stammt aus denselben Events. |
 | E4 | **Zeitbasierter Split** über `bedat` (z. B. Training bis Nov. 2024, Test Dez. 2024–März 2025). | 🔶 | Entspricht dem echten Einsatz. Ein Zufalls-Split überschätzt die Güte. |
 | E5 | **Text:** `header_text` + `item_text` (DE) per Multilingual-SentenceTransformer, dazu eine reduzierte Dimension (PCA) neben den Struktur-Features. | 🔶 | Vom Briefing gefordert. Ob der Text Signal trägt, wird empirisch geprüft (Ablation mit und ohne Text). |
 | E6 | **Modelle:** Baseline (Lieferanten-`risk_score` bzw. historische Lieferanten-Quote) → logistische Regression → Gradient Boosting. | 🔶 | Zeigt den Mehrwert gegenüber einer einfachen Regel. Das sind die Fragen, die das Management stellt. |
 | E7 | **Metriken:** PR-AUC und ROC-AUC, Recall bei fester Prüfkapazität (Top-k % der POs), dazu ein kostenbasierter Schwellenwert, der direkt den €-Wert ergibt. | 🔶 | Unausgewogene Klassen. Den CFO interessiert der €-Betrag, nicht der F1-Score. |
-| E8 | **`risk_score` (LFA1)** verwenden, aber Herkunft als Annahme kennzeichnen (Stammdaten, keine Ableitung aus Vorfällen). | ❓ | Leakage-Risiko, falls er aus Vorfällen berechnet wird. |
+| E8 | **`risk_score` (LFA1)** verwenden, aber Herkunft als Annahme kennzeichnen (Stammdaten, keine Ableitung aus Vorfällen). | 🔶 | Korreliert mit der Lieferanten-Quote (r = 0,57), ist aber kein Spiegel davon (viel Streuung, `fig09`). Plausibel als Stammdaten-Attribut. Leakage-Risiko, falls er aus Vorfällen berechnet wird → Kunde fragen. |
 | E9 | Wert einer PO = Σ `menge × price` (`price` = Stückpreis). | 🔶 | Annahme, die mit den Daten plausibilisiert wird. |
 | E10 | Sprache von Folien und Vortrag | ❓ | Der Master ist auf Englisch. Klären bzw. Englisch als Default. |
+| E11 | **Scope: nur POs mit ≥ 1 Position** (4.268 von 5.000). | ✅ 06.12. | 732 POs haben keine Positionen und kein einziges Event: leere bzw. nie ausgeführte Belege. Mit ihnen lernt das Modell die triviale Regel „keine Positionen = sicher“, und alle Metriken wären aufgebläht. In Produktion werden sie nicht gescort. |
+| E12 | **PO-Texte sind Features**, unter der Annahme, dass sie bei Anlage geschrieben und später nicht editiert werden. | 🔶 Kunde bestätigen | 19 Risiko-Hinweis-Sätze (DE/EN) in `header_text`/`item_text` erklären 97 % der riskanten POs. Jede PO mit Hinweis wurde riskant, ohne Hinweis nur 0,6 % (`fig12`). In SAP sind Texte nachträglich änderbar; dann wäre es Leakage. Im Vortrag offen als Annahme nennen. |
 
 ## 6. Erste Datenfakten (Schnell-EDA, 04.12.)
 
@@ -71,12 +73,26 @@ Status-Werte: ✅ entschieden, 🔶 Vorschlag (bestätigen), ❓ offen.
 - Land, Belegart und Freigabe zeigen kaum Unterschied in der Event-Rate. `risk_score` zeigt einen moderaten Effekt.
 - Kommentare folgen Templates (1.206 eindeutige auf 7.407 Events).
 
+### Ergebnisse der EDA (P1, 06.12.) – Zahlen aus `results/eda_summary.json`
+
+- **Korrektur:** 732 POs haben **keine** Positionen (nicht 1–6) und kein Event → aus dem Scope genommen (E11). Im Scope: 4.268 POs, davon 3.122 Training (bis Nov. 2024) und 1.146 Test.
+- **Label (E1):** 15,4 % riskant, im Training 15,8 %. Die Monatsquote ist stabil, keine Zensierung (`fig07`).
+- **Stärkstes Signal: Risiko-Hinweise im PO-Text.** 19 Sätze, z. B. „Vorlieferung war verspätet …“ oder „supplier operating at capacity limit …“. 97 % der riskanten POs haben einen, alle POs mit Hinweis sind riskant (`fig12`). Annahme E12.
+- **Lieferant:** `risk_score` 4–5 hat ~2,7× so viele riskante POs wie 1–2. Die Top 20 % der Lieferanten verursachen 45 % der riskanten POs. Die eigene Vergangenheit eines Lieferanten sagt seine Zukunft aber nur schwach voraus (r = 0,20 zwischen den Halbjahren, `fig09`).
+- **Kein Signal:** Land, Belegart, Buchungskreis, Freigabe, PO-Wert, Menge, Lead Time, Anzahl Positionen (`fig08`, `fig10`).
+- Texte sind zu 70 % deutsch und zu 30 % englisch, Kommentare englisch (`fig05`). Fast jede Position hat eine eigene Materialnummer (14.970 von 15.000), also gibt es **keine Material-Hotspots** über `matnr`.
+
+**Konsequenzen für P3–P5:**
+- Das Modell wird mit Text fast perfekt sein. Deshalb ist die Ablation zentral: nur Struktur, nur Text, beides. Zusätzlich ein Vergleich mit einer einfachen Keyword-Regel als Baseline.
+- Story für den Business Case: Die Warnung steht schon in der Bestellung, wird aber nicht systematisch genutzt. Das System liest jeden Text in beiden Sprachen automatisch und priorisiert.
+- Restrisiko: 3 % der riskanten POs (28) haben keinen Hinweis. Dort hilft nur das Lieferanten-Signal.
+
 ## 7. Arbeitsplan
 
 | Phase | Inhalt | Output | Zeit |
 |---|---|---|---|
 | P0 | Setup: Daten-Loader (Supabase + CSV-Fallback), Repo-Struktur, CLAUDE.md | `data/` lokal, nicht committet | ✅ |
-| P1 | EDA vollständig, Label-Entscheidung E1 festziehen | EDA-Abschnitt im Notebook, Grafiken in `figures/` | 0,5 T |
+| P1 | EDA vollständig, Label-Entscheidung E1 festziehen | EDA-Abschnitt im Notebook, Grafiken in `figures/` | ✅ 06.12. |
 | P2 | **Story-Entwurf der Folien** (Aussage-Titel je Folie, Platzhalter-Zahlen) | `presentation/storyline.md` | 0,1 T |
 | P3 | PO-Datensatz und Features (Positions-Aggregate, Lead Time, Lieferanten-Historie zeitkorrekt, Embeddings) | Feature-Tabelle, Leakage-Check | 0,4 T |
 | P4 | Modelle, Evaluation, Ablation (mit/ohne Text), Feature-Wichtigkeit | Metriken-Tabelle, Grafiken | 0,4 T |
@@ -96,5 +112,7 @@ Status-Werte: ✅ entschieden, 🔶 Vorschlag (bestätigen), ❓ offen.
 ## 9. Offene Punkte
 
 - E8 `risk_score` (Herkunft), E10 Sprache.
+- E12: Werden PO-Texte bei Anlage geschrieben oder auch nachträglich ergänzt? Das ist die wichtigste Frage an den Kunden.
+- Setup: `torch` braucht eine neuere Visual C++ Runtime (installiert ist 14.26). Nötig ab P3 (Embeddings).
 - Kostenannahmen für den Business Case: Kosten je Verzögerung, Qualitätsproblem bzw. Eskalation. Diese werden begründet angenommen und als Annahme markiert.
 - Repo ist **öffentlich**. Vor dem Ablegen der Lösung auf privat stellen.

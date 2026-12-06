@@ -16,6 +16,7 @@
 - **Assumptions are labelled** as assumptions everywhere (business case costs, `price` = unit price, `risk_score` origin).
 - Figures for slides go to `figures/` as PNG (300 dpi, readable at slide size). Use the `dataviz` skill before writing chart code; use the master's colour scheme (slide 6 of the master).
 - Slides: build with python-pptx from the master into `presentation/`, render a PDF/PNG preview with `soffice --headless --convert-to pdf` where LibreOffice is available. The user edits the final deck in PowerPoint (web) or LibreOffice Impress, without a subscription.
+- **Notebook workflow:** edit cell sources in `notebook_src/*.py` (`# %%` percent format), then `.venv/Scripts/python scripts/build_notebook.py` and run `.venv/Scripts/jupyter nbconvert --to notebook --execute --inplace 00_getting_started.ipynb`. Never hand-edit generated cells (metadata `generated`) in the .ipynb.
 - Keep the notebook Colab-compatible: `!pip install` at the top for anything not in Colab, no local paths outside the repo, no secrets.
 - Work on `main`. Commit after every meaningful development step (not only per phase), each with a descriptive message, so progress is visible and every step can be reverted. Never push without asking the user first.
 
