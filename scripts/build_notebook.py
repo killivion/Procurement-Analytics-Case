@@ -9,10 +9,10 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 NB = ROOT / "00_getting_started.ipynb"
-# (source file, tag, text that identifies the anchor cell; generated cells go right after it)
+# (source files, tag, text that identifies the anchor cell; generated cells go right after it)
 SECTIONS = [
-    ("eda_cells.py", "eda", "# TODO: add your own exploration code"),
-    ("label_cells.py", "label", "### 2.1 Define a Risk Label"),
+    (["eda_cells.py"], "eda", "# TODO: add your own exploration code"),
+    (["label_cells.py", "signal_cells.py"], "label", "### 2.1 Define a Risk Label"),
 ]
 
 
@@ -42,9 +42,10 @@ def main():
             if nxt["cell_type"] == "code" and "".join(nxt["source"]).strip().startswith("# TODO"):
                 del cells[i + 1]
             break
-    for fname, tag, anchor in SECTIONS:
+    for fnames, tag, anchor in SECTIONS:
         idx = next(i for i, c in enumerate(cells) if anchor in "".join(c["source"]))
-        cells[idx + 1:idx + 1] = parse_cells(ROOT / "notebook_src" / fname, tag)
+        new = [cell for f in fnames for cell in parse_cells(ROOT / "notebook_src" / f, tag)]
+        cells[idx + 1:idx + 1] = new
     nb["cells"] = cells
     NB.write_text(json.dumps(nb, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
     print(f"{NB.name}: {len(cells)} cells")
