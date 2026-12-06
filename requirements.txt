@@ -1,0 +1,12 @@
+# Local dev environment for the PO Risk case (Colab already ships most of these).
+pandas
+numpy
+requests
+scikit-learn
+lightgbm
+sentence-transformers
+matplotlib
+seaborn
+python-pptx
+jupyter
+ipykernel

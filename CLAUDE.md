@@ -9,7 +9,7 @@
 
 ## Project rules
 
-- **Never commit data.** `data/` is gitignored and the repo is public. Reload with `python scripts/load_data.py`.
+- **Never commit data.** `data/` is gitignored and the repo is public. Reload with `.venv/Scripts/python scripts/load_data.py`.
 - **No leakage.** The model scores a PO at creation (`bedat`). Features may only use EKKO, EKPO, LFA1 and the history of *earlier* POs/events. Event comments of the target PO are never features. Supplier history is computed time-correctly (only events before `bedat`).
 - **Time-based split** on `bedat`. Every choice (label threshold, features, model, threshold) is made on train/validation; the test period is for reporting only.
 - **Numbers on slides come from the notebook.** Write key results to `results/*.csv` (or `.json`); slides, PLAN.md and NOTES.md cite those files. Never type a number into a slide that the notebook didn't produce.
@@ -17,7 +17,18 @@
 - Figures for slides go to `figures/` as PNG (300 dpi, readable at slide size). Use the `dataviz` skill before writing chart code; use the master's colour scheme (slide 6 of the master).
 - Slides: build with python-pptx from the master into `presentation/`, render a PDF/PNG preview with `soffice --headless --convert-to pdf` where LibreOffice is available. The user edits the final deck in PowerPoint (web) or LibreOffice Impress, without a subscription.
 - Keep the notebook Colab-compatible: `!pip install` at the top for anything not in Colab, no local paths outside the repo, no secrets.
-- Commit and push to the session branch at the end of each phase.
+- Work directly on `main`. Commit and push after every meaningful development step (not only per phase), each with a descriptive message, so progress is visible and every step can be reverted.
+
+## Local setup
+
+- Python 3.13 venv in `.venv/` (gitignored); packages in `requirements.txt`. Always run Python via `.venv/Scripts/python`.
+- Fresh install: `python -m venv .venv`, then `.venv/Scripts/python -m pip install torch --index-url https://download.pytorch.org/whl/cpu`, then `.venv/Scripts/python -m pip install -r requirements.txt`.
+- Data: `.venv/Scripts/python scripts/load_data.py` (writes to `data/`).
+- New packages go into `requirements.txt` and, if missing in Colab, into the notebook's `!pip install` cell.
+
+## Private logbook
+
+- `LOGBUCH.md` (German, gitignored, never pushed) is the user's personal project overview: current status, how the pipeline is built, and a dated decision log (what, why, alternatives, evidence/figure). Update it at the end of every phase and whenever a decision (E1…) changes status. It links figures in `figures/`.
 
 ## Communication
 

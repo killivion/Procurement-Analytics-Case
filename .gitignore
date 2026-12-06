@@ -1,2 +1,10 @@
 # Local data exports (reloadable from Supabase, not for a public repo)
 data/
+
+# Local Python environment and caches
+.venv/
+__pycache__/
+.ipynb_checkpoints/
+
+# Private project logbook for the user (never pushed)
+LOGBUCH.md
