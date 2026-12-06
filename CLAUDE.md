@@ -17,7 +17,7 @@
 - Figures for slides go to `figures/` as PNG (300 dpi, readable at slide size). Use the `dataviz` skill before writing chart code; use the master's colour scheme (slide 6 of the master).
 - Slides: build with python-pptx from the master into `presentation/`, render a PDF/PNG preview with `soffice --headless --convert-to pdf` where LibreOffice is available. The user edits the final deck in PowerPoint (web) or LibreOffice Impress, without a subscription.
 - Keep the notebook Colab-compatible: `!pip install` at the top for anything not in Colab, no local paths outside the repo, no secrets.
-- Work directly on `main`. Commit and push after every meaningful development step (not only per phase), each with a descriptive message, so progress is visible and every step can be reverted.
+- Work on `main`. Commit after every meaningful development step (not only per phase), each with a descriptive message, so progress is visible and every step can be reverted. Never push without asking the user first.
 
 ## Local setup
 
@@ -28,12 +28,12 @@
 
 ## Private logbook
 
-- `LOGBUCH.md` (German, gitignored, never pushed) is the user's personal project overview: current status, how the pipeline is built, and a dated decision log (what, why, alternatives, evidence/figure). Update it at the end of every phase and whenever a decision (E1…) changes status. It links figures in `figures/`.
+- `LOGBOOK.md` (English, gitignored, never pushed) is the user's personal project overview: current status, how the pipeline is built, and a dated decision log (what, why, alternatives, evidence/figure). Update it at the end of every phase and whenever a decision (E1…) changes status. It links figures in `figures/`.
 
 ## Communication
 
-- The user writes German: chat in German, short, answer first. Code, notebook and comments in English.
-- Main setup: local clone on the user's PC with Claude Code in VS Code; GitHub is backup and sync. A cloud session is used only from the phone. Never work in both at once: `git pull` before starting, commit + push when stopping.
+- Reply in the user's language (usually English, sometimes German), short, answer first. Code, notebook and comments in English.
+- Main setup: local clone on the user's PC with Claude Code in VS Code; GitHub is backup and sync. A cloud session is used only from the phone. Never work in both at once: `git pull` before starting; when stopping, commit and ask the user whether to push.
 - Results the user should look at: save as files in the repo (figures/, presentation/) and name the path.
 
 ## Context budget
