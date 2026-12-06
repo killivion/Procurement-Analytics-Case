@@ -1,0 +1,74 @@
+{
+  "n_suppliers": 200,
+  "n_pos": 5000,
+  "n_items": 15000,
+  "n_events": 7407,
+  "pos_per_month_mean": 333.3,
+  "pos_per_supplier_median": 25.0,
+  "n_materials": 14970,
+  "item_value_median": 601.23,
+  "lead_time_median": 33.0,
+  "share_problem_events": 0.303,
+  "problem_event_days_median": 37.0,
+  "share_pos_without_events": 0.328,
+  "share_german_header": 0.699,
+  "n_pos_without_items": 732,
+  "n_pos_in_scope": 4268,
+  "risk_threshold": 3,
+  "risky_share_all": 0.1544,
+  "risky_share_train": 0.1579,
+  "risky_pos_all": 659,
+  "n_train": 3122,
+  "n_test": 1146,
+  "threshold_table": [
+    {
+      "threshold": 1,
+      "risky_share": 0.3338,
+      "risky_pos": 1042,
+      "rate_risk_score_1_2": 0.2788,
+      "rate_risk_score_4_5": 0.4583,
+      "supplier_lift": 1.6437
+    },
+    {
+      "threshold": 2,
+      "risky_share": 0.2162,
+      "risky_pos": 675,
+      "rate_risk_score_1_2": 0.163,
+      "rate_risk_score_4_5": 0.3411,
+      "supplier_lift": 2.0927
+    },
+    {
+      "threshold": 3,
+      "risky_share": 0.1579,
+      "risky_pos": 493,
+      "rate_risk_score_1_2": 0.1034,
+      "rate_risk_score_4_5": 0.2811,
+      "supplier_lift": 2.7179
+    },
+    {
+      "threshold": 4,
+      "risky_share": 0.1143,
+      "risky_pos": 357,
+      "rate_risk_score_1_2": 0.068,
+      "rate_risk_score_4_5": 0.202,
+      "supplier_lift": 2.9706
+    },
+    {
+      "threshold": 5,
+      "risky_share": 0.0458,
+      "risky_pos": 143,
+      "rate_risk_score_1_2": 0.0247,
+      "rate_risk_score_4_5": 0.0849,
+      "supplier_lift": 3.4334
+    }
+  ],
+  "supplier_persistence_r": 0.205,
+  "top20_suppliers_share_of_risky": 0.45,
+  "n_frequent_words": 297,
+  "n_words_significant": 106,
+  "n_risk_note_phrases": 20,
+  "risky_share_with_note_train": 1.0,
+  "risky_share_without_note_train": 0.0064,
+  "share_risky_with_note_train": 0.9655,
+  "share_pos_with_note_train": 0.1525
+}
