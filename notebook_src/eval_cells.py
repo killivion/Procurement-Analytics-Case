@@ -189,6 +189,10 @@ annual_impact = {
     "review_cost_per_year_eur": float(flag_el.sum() * ALARM_COST * annual),
     "avoided_cost_per_year_eur": float(gross_te * annual),
     "return_per_euro_review": float(gross_te / (flag_el.sum() * ALARM_COST)),
+    "risky_share_2024": float(year.po_risk_label.mean()),
+    # net value per year for each ranking and avoidable share (A9 sensitivity), same scaling
+    "net_value_per_year_by_ranking": {m: {str(a): float(v * annual) for a, v in g.set_index("avoidable").net_value_eur.items()}
+                                      for m, g in test_value.groupby("model")},
 }
 display(pd.Series(annual_impact).to_frame("value"))
 _ = (RES_DIR / "annual_impact.json").write_text(json.dumps(annual_impact, indent=2, default=float))
