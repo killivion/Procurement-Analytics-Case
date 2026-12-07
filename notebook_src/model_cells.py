@@ -211,7 +211,7 @@ display(cv_results.round(3))
 #
 # net value = avoidable share × cost of the risky POs that were flagged − number of alarms × cost per alarm
 #
-# The cost per alarm covers the check (1 h, A2) **and** the preventive action (2 h, A12, e.g.
+# The cost per alarm covers the check (0.5 h, A2) **and** the preventive action (1 h, A12, e.g.
 # expediting or a call with the supplier): without the action, the avoided cost would not
 # materialise. Buyers can handle at most 20 % of all POs (capacity, A13).
 #
@@ -221,14 +221,14 @@ display(cv_results.round(3))
 # %%
 BUSINESS_ASSUMPTIONS = {  # all ASSUMPTIONS, see PLAN.md §10
     "hourly_rate_eur": 45.0,                                        # A1
-    "review_hours": 1.0,                                            # A2 (check of one alarm)
+    "review_hours": 0.5,                                            # A2 (check of one alarm)
     "handling_hours": {3: 4, 4: 6, 5: 10},                          # A3
     "value_share": {"LATE_DELIVERY": 0.10, "QUALITY_ISSUE": 0.15,   # A4, A5
                     "VENDOR_NOT_RESPONDING": 0.05},                 # A6
     "severity_weight": {3: 1.0, 4: 1.5, 5: 2.5},                    # A7
     "value_cap": 0.50,                                              # A8
     "avoidable": 0.50, "avoidable_sensitivity": [0.25, 0.50, 0.75], # A9
-    "action_hours": 2.0,                                            # A12 preventive action per alarm
+    "action_hours": 1.0,                                            # A12 preventive action per alarm
     "capacity_share": 0.20,                                         # A13 max share of POs buyers can review
 }
 BA = BUSINESS_ASSUMPTIONS

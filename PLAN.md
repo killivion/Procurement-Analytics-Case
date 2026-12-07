@@ -143,7 +143,7 @@ Anteil am Maximum = Nutzen / (Σ_(alle riskanten) Vermeidbar × Kosten(PO) − A
 | # | Annahme | Wert | Begründung / Anker |
 |---|---|---|---|
 | A1 | Stundensatz Einkauf (Vollkosten) | 45 €/h | ≈ 55 T€ Brutto operativer Einkäufer (Kloepfel 2025) × 1,25 Arbeitgeber-Nebenkosten / 1.650 Produktivstunden |
-| A2 | Prüfung einer gewarnten PO | 1 h = 45 € (geändert 07.12., vorher 0,5 h) | Rückfrage beim Lieferanten, Termin bestätigen, Dokumentation |
+| A2 | Prüfung einer gewarnten PO | 0,5 h = 22,50 € | Rückfrage beim Lieferanten, Termin bestätigen |
 | A3 | Bearbeitung eines Problems nach Severity 3 / 4 / 5 | 4 / 6 / 10 h | Einkauf + Qualität + Disposition; Severity 5 = Eskalation mit mehreren Abteilungen |
 | A4 | Wertanteil Verspätung (`LATE_DELIVERY`) | 10 % des PO-Werts | Vertragsstrafen 1–2 %/Woche (Deckel 10–15 %), Expressaufschläge 25–60 % der Fracht |
 | A5 | Wertanteil Qualität (`QUALITY_ISSUE`) | 15 % | Prüfung, Nacharbeit, Ersatzlieferung; Cost of Poor Quality 15–20 % vom Umsatz |
@@ -153,5 +153,5 @@ Anteil am Maximum = Nutzen / (Σ_(alle riskanten) Vermeidbar × Kosten(PO) − A
 | A9 | Vermeidbar durch Frühwarnung | 50 % (Sensitivität 25 / 50 / 75 %) | Zeit für Alternativlieferant, Safety Stock, frühes Expediting |
 | A10 | Nicht eingerechnet | Produktionsstillstand, Umsatzverlust | Konservativ; Disruption-Studien nennen 0,7–5 Mio. $ je *großer* Störung, nicht je PO |
 | A11 | PO-Wert | Σ `menge × price` | E9, `price` = Stückpreis |
-| A12 | Vorbeugende Maßnahme je Warnung | 2 h = 90 € (neu 07.12.) | Expediting, Abstimmung mit Lieferant, ggf. Safety Stock anstoßen; ohne Maßnahme kein vermiedener Schaden. Mit A2: 135 € je Warnung |
+| A12 | Vorbeugende Maßnahme je Warnung | 1 h = 45 € (neu 07.12.) | Expediting, Abstimmung mit Lieferant, ggf. Safety Stock anstoßen; ohne Maßnahme kein vermiedener Schaden. Mit A2: 67,50 € je Warnung |
 | A13 | Kapazität Einkauf | höchstens 20 % der POs gewarnt (neu 07.12.) | Einkäufer können nicht jede PO prüfen; Schwelle wird unter dieser Grenze €-optimal gewählt |
