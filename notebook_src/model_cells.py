@@ -28,11 +28,15 @@ data = pd.concat([feat[["ebeln", "bedat", "is_train", "po_risk_label", *SELECTED
                   texts[["po_text"]], pd.DataFrame(EMB, columns=EMB_COLS)], axis=1)
 assert (data.ebeln.values == texts.ebeln.values).all()
 
-def make_features(text="emb", n_text=10):
-    """Preprocessor: text = 'emb' (sentence embeddings), 'tfidf' or None (structured only)."""
-    parts = [("num", make_pipeline(SimpleImputer(strategy="median"), StandardScaler()), NUM),
-             ("cat", OneHotEncoder(handle_unknown="infrequent_if_exist", min_frequency=20,
-                                   sparse_output=False), CAT)]
+def make_features(text="emb", n_text=10, num=None, cat=None):
+    """Preprocessor: text = 'emb' (sentence embeddings), 'tfidf' or None (structured only).
+    `num` / `cat` override the structured columns (baselines, ablations)."""
+    num = NUM if num is None else num
+    cat = CAT if cat is None else cat
+    parts = [("num", make_pipeline(SimpleImputer(strategy="median"), StandardScaler()), num)]
+    if cat:
+        parts.append(("cat", OneHotEncoder(handle_unknown="infrequent_if_exist", min_frequency=20,
+                                           sparse_output=False), cat))
     if text == "emb":
         parts.append(("text", make_pipeline(PCA(n_text, random_state=SEED), StandardScaler()), EMB_COLS))
     elif text == "tfidf":
@@ -111,3 +115,78 @@ gap_check = pd.DataFrame(gap_check)
 gap_check.to_csv(RES_DIR / "cv_gap_check.csv", index=False)
 print(f"label maturity: {LABEL_MATURITY_DAYS} days; train base rate {train_df.po_risk_label.mean():.1%}")
 display(gap_check)
+
+# %% [markdown]
+# **Decisions (E4 update):** no label-maturity gap (`GAP_DAYS = 0`, effect measured above as
+# negligible); the alarm threshold is chosen on the **pooled out-of-fold scores of all three
+# validation blocks** (Jun–Nov 2024, ~250 risky POs) instead of Oct–Nov alone (~100), so it is less noisy.
+# Example below: confusion matrix of the structured-only probe when the top 20 % of POs are flagged.
+
+# %%
+GAP_DAYS = 0
+_, oof_probe = cv_evaluate(probe, gap_days=GAP_DAYS)
+pooled = oof_probe.notna()
+y_oof, p_oof = train_df.loc[pooled, "po_risk_label"].values, oof_probe[pooled].values
+flag = p_oof >= np.quantile(p_oof, 0.8)
+cm = pd.crosstab(pd.Series(y_oof, name="actual risky"), pd.Series(flag, name="flagged"))
+tp, fp, fn, tn = cm.loc[1, True], cm.loc[0, True], cm.loc[1, False], cm.loc[0, False]
+probe_cm = pd.DataFrame({"count": [tp, fp, fn, tn],
+                         "rate": [tp / (tp + fn), fp / (fp + tn), fn / (tp + fn), tn / (fp + tn)]},
+                        index=["true positive", "false positive", "false negative", "true negative"])
+probe_cm["share_of_alarms"] = [tp / (tp + fp), fp / (tp + fp), np.nan, np.nan]
+probe_cm.to_csv(RES_DIR / "probe_confusion_top20.csv")
+display(probe_cm.round(3))
+
+# %% [markdown]
+# ### 4.3 Model comparison in the CV (decision E6, E8)
+#
+# All candidates are scored with the same three expanding-window folds:
+# - **Baselines:** `risk_score` alone (the score the customer already has) and the supplier's
+#   problem history alone – a model has to beat these to be worth building.
+# - **L1 logistic regression** (sparse, explainable) over regularisation strengths and text variants:
+#   none, sentence embeddings with 5/10/20 PCA components, TF-IDF with 10 components.
+# - **Histogram gradient boosting** (captures non-linear effects and interactions).
+# - **Ablation without `risk_score`** (E8: its origin is an assumption – how much does the model rely on it?).
+#
+# Ranking criterion: mean PR-AUC over the folds (rare class; the € view follows in 4.4).
+
+# %%
+from sklearn.ensemble import HistGradientBoostingClassifier
+
+SUP_HIST = [c for c in NUM if c.startswith("sup_")]
+NO_RS = [c for c in NUM if c != "risk_score"]
+
+def logit(C=1.0, l1=False):
+    return LogisticRegression(C=C, penalty="l1" if l1 else "l2", solver="liblinear", max_iter=2000)
+
+def hgb(depth=3, iters=200):
+    return HistGradientBoostingClassifier(max_depth=depth, learning_rate=0.05, max_iter=iters,
+                                          min_samples_leaf=40, l2_regularization=1.0, random_state=SEED)
+
+CANDIDATES = {
+    "baseline: risk_score": (dict(text=None, num=["risk_score"], cat=[]), logit()),
+    "baseline: supplier history": (dict(text=None, num=SUP_HIST, cat=[]), logit()),
+}
+TEXT_VARIANTS = {"no text": dict(text=None), "emb-5": dict(text="emb", n_text=5), "emb-10": dict(text="emb", n_text=10),
+                 "emb-20": dict(text="emb", n_text=20), "tfidf-10": dict(text="tfidf", n_text=10)}
+for tname, tkw in TEXT_VARIANTS.items():
+    for C in [0.03, 0.1, 0.3, 1.0]:
+        CANDIDATES[f"L1 logit C={C} | {tname}"] = (tkw, logit(C, l1=True))
+for tname in ["no text", "emb-10", "tfidf-10"]:
+    for depth, iters in [(2, 150), (3, 250)]:
+        CANDIDATES[f"HGB depth={depth} | {tname}"] = (TEXT_VARIANTS[tname], hgb(depth, iters))
+CANDIDATES["L1 logit C=0.1 | no text, no risk_score"] = (dict(text=None, num=NO_RS), logit(0.1, l1=True))
+CANDIDATES["HGB depth=2 | no text, no risk_score"] = (dict(text=None, num=NO_RS), hgb(2, 150))
+
+cv_rows, OOF = [], {}
+for name, (fkw, clf) in CANDIDATES.items():
+    pipe = Pipeline([("prep", make_features(**fkw)), ("clf", clf)])
+    folds, OOF[name] = cv_evaluate(pipe, gap_days=GAP_DAYS)
+    pooled = OOF[name].notna()
+    cv_rows.append({"model": name, **folds[["pr_auc", "roc_auc", "recall_top20"]].mean().to_dict(),
+                    "pr_auc_sd": folds.pr_auc.std(),
+                    "pooled_pr_auc": average_precision_score(train_df.loc[pooled, "po_risk_label"], OOF[name][pooled])})
+cv_results = pd.DataFrame(cv_rows).sort_values("pr_auc", ascending=False).reset_index(drop=True)
+cv_results.to_csv(RES_DIR / "cv_model_comparison.csv", index=False)
+print(f"base rate (random PR-AUC) in validation blocks: {train_df.loc[pooled, 'po_risk_label'].mean():.3f}")
+display(cv_results.round(3))
