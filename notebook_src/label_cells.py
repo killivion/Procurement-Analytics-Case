@@ -58,27 +58,27 @@
 # would simply not be scored.
 
 # %%
-po = ekko.merge(lfa1, on="lifnr", how="left")
+df_po = ekko.merge(lfa1, on="lifnr", how="left")
 item_agg = ekpo.groupby("ebeln").agg(
     n_items=("ebelp", "size"), po_value=("item_value", "sum"), total_qty=("menge", "sum"),
     lead_time_mean=("lead_time_days", "mean"), lead_time_min=("lead_time_days", "min"),
 )
-po = po.merge(item_agg, on="ebeln", how="left")
-po["out_n_events"] = po.ebeln.map(events.groupby("ebeln").size()).fillna(0).astype(int)
-scope = po.groupby(po.n_items.notna().map({True: "with items", False: "without items"})).agg(
+df_po = df_po.merge(item_agg, on="ebeln", how="left")
+df_po["out_n_events"] = df_po.ebeln.map(events.groupby("ebeln").size()).fillna(0).astype(int)
+scope = df_po.groupby(df_po.n_items.notna().map({True: "with items", False: "without items"})).agg(
     POs=("ebeln", "size"), share_with_any_event=("out_n_events", lambda s: (s > 0).mean()))
 display(scope.round(3))
-n_empty = int(po.n_items.isna().sum())
-po = po[po.n_items.notna()].reset_index(drop=True)
-po["n_items"] = po["n_items"].astype(int)
-print(f"Excluded {n_empty} POs without items; modelling population: {len(po):,} POs.", end=" ")
+n_empty = int(df_po.n_items.isna().sum())
+df_po = df_po[df_po.n_items.notna()].reset_index(drop=True)
+df_po["n_items"] = df_po["n_items"].astype(int)
+print(f"Excluded {n_empty} POs without items; modelling population: {len(df_po):,} POs.", end=" ")
 
 # outcome columns (known only after the PO) – prefixed out_ and never used as features
 problem = events[events.is_problem]
-po["out_max_problem_severity"] = po.ebeln.map(problem.groupby("ebeln").severity.max()).fillna(0).astype(int)
-po["is_train"] = po.bedat < TRAIN_END
+df_po["out_max_problem_severity"] = df_po.ebeln.map(problem.groupby("ebeln").severity.max()).fillna(0).astype(int)
+df_po["is_train"] = df_po.bedat < TRAIN_END
 
-train = po[po.is_train]
+train = df_po[df_po.is_train]
 thresholds = pd.DataFrame([{
     "threshold": s,
     "risky_share": (train.out_max_problem_severity >= s).mean(),
@@ -89,13 +89,13 @@ thresholds = pd.DataFrame([{
 thresholds["supplier_lift"] = thresholds.rate_risk_score_4_5 / thresholds.rate_risk_score_1_2
 
 RISK_THRESHOLD = 3
-po["po_risk_label"] = (po.out_max_problem_severity >= RISK_THRESHOLD).astype(int)
-train = po[po.is_train]
-print(f"Label: severity >= {RISK_THRESHOLD} -> risky share {po.po_risk_label.mean():.1%} overall, "
+df_po["po_risk_label"] = (df_po.out_max_problem_severity >= RISK_THRESHOLD).astype(int)
+train = df_po[df_po.is_train]
+print(f"Label: severity >= {RISK_THRESHOLD} -> risky share {df_po.po_risk_label.mean():.1%} overall, "
       f"{train.po_risk_label.mean():.1%} in training period ({train.po_risk_label.sum()} of {len(train)} POs)")
-EDA.update(n_pos_without_items=n_empty, n_pos_in_scope=len(po), risk_threshold=RISK_THRESHOLD, risky_share_all=round(po.po_risk_label.mean(), 4),
-           risky_share_train=round(train.po_risk_label.mean(), 4), risky_pos_all=int(po.po_risk_label.sum()),
-           n_train=int(po.is_train.sum()), n_test=int((~po.is_train).sum()),
+EDA.update(n_pos_without_items=n_empty, n_pos_in_scope=len(df_po), risk_threshold=RISK_THRESHOLD, risky_share_all=round(df_po.po_risk_label.mean(), 4),
+           risky_share_train=round(train.po_risk_label.mean(), 4), risky_pos_all=int(df_po.po_risk_label.sum()),
+           n_train=int(df_po.is_train.sum()), n_test=int((~df_po.is_train).sum()),
            threshold_table=thresholds.round(4).to_dict(orient="records"))
 
 # %%

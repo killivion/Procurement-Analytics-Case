@@ -1,5 +1,5 @@
 # %% [markdown]
-# ## 6 – Possible improvements and next steps
+# ## 6 – Possible Improvements and Next Steps
 #
 # **With the customer (highest value first)**
 # - **Clarify the risk notes (E12).** If notes are written when the PO is created and never edited

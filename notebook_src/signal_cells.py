@@ -97,10 +97,10 @@ def material(s, mapping):
 DE_LEADS = {p for k in HEADER_TYPES.values() for p in k[:1]} | {"call-off"}
 
 # %%
-feat = po[["ebeln", "lifnr", "bedat", "is_train", "po_risk_label", "bsart", "bukrs", "release_indicator",
+feat = df_po[["ebeln", "lifnr", "bedat", "is_train", "po_risk_label", "bsart", "bukrs", "release_indicator",
            "country", "risk_score", "n_items", "total_qty", "po_value", "lead_time_min", "lead_time_mean",
            "has_risk_note"]].copy()
-feat["supplier_group"] = po.name1.str.split().str[0]
+feat["supplier_group"] = df_po.name1.str.split().str[0]
 items = ekpo[ekpo.ebeln.isin(feat.ebeln)].copy()
 items["delivery_type"] = order_type(items.item_text, ITEM_TYPES)
 items["item_material"] = material(items.item_text, ITEM_MATERIALS)

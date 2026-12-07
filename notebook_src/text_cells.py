@@ -13,7 +13,7 @@
 # carry it.
 
 # %%
-raw_text = (ekko.set_index("ebeln").header_text + " " + ekpo.groupby("ebeln").item_text.agg(" ".join)).reindex(po.ebeln)
+raw_text = (ekko.set_index("ebeln").header_text + " " + ekpo.groupby("ebeln").item_text.agg(" ".join)).reindex(df_po.ebeln)
 tokens = raw_text.str.lower().str.findall(r"[a-zäöüß\-]{4,}").apply(set)
 tok_train = tokens.reindex(train.ebeln)
 y_train = train.set_index("ebeln").po_risk_label
@@ -45,14 +45,14 @@ def note_of(text):
 item_notes = ekpo.assign(note=ekpo.item_text.map(note_of)).dropna(subset=["note"])[["ebeln", "note"]]
 head_notes = ekko.assign(note=ekko.header_text.map(note_of)).dropna(subset=["note"])[["ebeln", "note"]]
 notes = pd.concat([head_notes.assign(field="header"), item_notes.assign(field="item")]).drop_duplicates(["ebeln", "note"])
-notes = notes.merge(po[["ebeln", "po_risk_label", "is_train"]], on="ebeln")
+notes = notes.merge(df_po[["ebeln", "po_risk_label", "is_train"]], on="ebeln")
 nstats = notes[notes.is_train].groupby(["note", "field"]).po_risk_label.agg(["sum", "size"]).reset_index()
 nstats["rate"] = nstats["sum"] / nstats["size"]
 nstats = nstats.sort_values(["rate", "size"])
 
 RISK_NOTES = set(nstats.loc[(nstats.rate >= 0.95) & (nstats["size"] >= 10), "note"])  # derived on training data only
-po["has_risk_note"] = po.ebeln.isin(notes.loc[notes.note.isin(RISK_NOTES), "ebeln"])
-train = po[po.is_train]
+df_po["has_risk_note"] = df_po.ebeln.isin(notes.loc[notes.note.isin(RISK_NOTES), "ebeln"])
+train = df_po[df_po.is_train]
 cov = pd.crosstab(train.has_risk_note, train.po_risk_label)
 
 fig, axes = plt.subplots(1, 3, figsize=(17, 6), gridspec_kw={"width_ratios": [1.9, 0.8, 1.1]})
@@ -128,7 +128,7 @@ item_tmpl = ekpo_sorted.assign(t=template_part(ekpo_sorted.item_text)).groupby("
 item_full = ekpo_sorted.groupby("ebeln").item_text.agg(lambda s: " ".join(s.fillna("")))
 hdr_idx = ekko.set_index("ebeln")
 
-texts = pd.DataFrame({"ebeln": po.ebeln.values})
+texts = pd.DataFrame({"ebeln": df_po.ebeln.values})
 texts["header"] = texts.ebeln.map(template_part(hdr_idx.header_text))
 texts["items"] = texts.ebeln.map(item_tmpl)
 texts["po_text"] = texts.header + ". " + texts["items"].str.join("; ")
