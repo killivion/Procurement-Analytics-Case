@@ -34,7 +34,7 @@
 # - Severity 1–2 problems are minor (e.g. a short delay absorbed by buffer); they would not
 #   justify an escalation, an alternative supplier or extra safety stock. Flagging them would
 #   spend the procurement team's attention on noise.
-# - Severity ≥ 3 still leaves ~16 % positives (493 training POs) – enough to train and evaluate a model.
+# - Severity ≥ 3 still leaves ≈ 16 % positives (493 training POs) – enough to train and evaluate a model.
 # - The supplier signal (risk_score 4–5 vs 1–2) is clearly stronger at ≥ 3 than at ≥ 1, i.e. the
 #   label captures something systematic rather than random small incidents (figure below).
 # - ≥ 3 is the natural break in the data: POs that carry a risk note in their text (a buyer's warning sentence, see 3.1)
@@ -168,7 +168,7 @@ save(fig, "fig08_risk_by_category")
 # %% [markdown]
 # **The supplier.** If suppliers have a persistent risk level, the share of risky POs a supplier
 # had *in the past* is a leakage-free feature at PO creation (decision E2/E3). Check: supplier
-# risky share in Jan–Jun vs. Jul–Nov 2024. With only ~8 POs per supplier and half-year the shares are
+# risky share in Jan–Jun vs. Jul–Nov 2024. With only ≈ 8 POs per supplier and half-year the shares are
 # noisy, so the history feature is smoothed towards the overall rate (4.2).
 
 # %%

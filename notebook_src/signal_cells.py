@@ -5,12 +5,12 @@
 # measure of success). On top of it:
 # - **Validation:** all choices – features, model, threshold – are made inside the training period
 #   with an expanding-window cross-validation (4.4); the test period is scored once (4.7).
-# - **Metric:** ~16 % of POs are risky, so accuracy is meaningless. Models are ranked by
+# - **Metric:** ≈ 16 % of POs are risky, so accuracy is meaningless. Models are ranked by
 #   **PR-AUC** (ranking quality on the rare class) and recall in the top 20 %; the alarm threshold
 #   follows from € net value within the buyers' capacity (4.6), not from probability 0.5.
 # - **Models:** two **baselines** a model must beat – the supplier `risk_score` the customer
 #   already has, and the supplier's problem history; an **L1 logistic regression** (sparse,
-#   explainable, robust with ~500 risky training POs); **gradient boosting** as a non-linear
+#   explainable, robust with ≈ 500 risky training POs); **gradient boosting** as a non-linear
 #   challenger that can find interactions.
 
 # %% [markdown]
@@ -36,6 +36,17 @@
 # (0.5 = no signal; categoricals target-encoded out-of-fold); `p_value` = chi² or Mann-Whitney U
 # test; `effect` = risky share at the low vs. high end; `corr_group` = features linked by
 # |Spearman ρ| ≥ 0.7, of which one is enough.
+#
+# *Why ROC-AUC here (and PR-AUC for models):* for screening single features, ROC-AUC is the
+# probability that a random risky PO has a higher value than a random non-risky one. It needs no
+# threshold, works for any scale and has a fixed "no signal" point (0.5) that does not depend on the
+# 16 % base rate, so features are comparable on one scale. Models are compared on PR-AUC (4.4–4.5),
+# which focuses on the top of the ranking, where the check list lives.
+#
+# *Reading `effect`:* the training POs are split into five equal groups by the feature's value.
+# E.g. `risk_score` "8 % (lowest 20%) → 28 % (highest 20%)" means: of the 20 % of POs with the
+# lowest risk score, 8 % turned risky; of the 20 % with the highest, 28 % did – 3.5× as many.
+# For categories it shows the lowest and highest risky share among categories with ≥ 30 POs.
 #
 # **Pre-selection rule:** (1) drop features without signal (p ≥ 0.05 or AUC < 0.52); (2) keep one
 # feature per correlated group – the one most self-explanatory to a business reader (`po_value`,
@@ -285,3 +296,9 @@ print(f"Selected {len(SELECTED)} structured features:", ", ".join(SELECTED))
 # Next come the size of the PO (lead-time spread, number of items, quantity, value – one correlated
 # group) and the supplier's history; header fields and most text attributes are close to AUC 0.5. The ranking is univariate: weak features can still help in combination, and
 # features in one `corr_group` share their signal.
+#
+# *What moves together* (`results/feature_corr_pairs.csv`): `n_items` is the size of the PO – it
+# rises with total quantity (ρ = 0.85), PO value (0.73) and the spread of item lead times (0.72);
+# more lines mean more chances for one to go wrong. `lead_time_mean` is mainly tied to the lead time
+# relative to the supplier's usual one (0.86) and to the shortest item lead time (0.64); with size and
+# supplier risk |ρ| < 0.5 – its weak signal (11 % → 16 %) is separate from the size group.

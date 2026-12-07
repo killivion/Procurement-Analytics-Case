@@ -177,6 +177,7 @@ annual = 12 / months
 year = data[data.bedat.dt.year == 2024]
 val = test_value[test_value.avoidable == BA["avoidable"]].set_index("model").net_value_eur
 gross_te = BA["avoidable"] * c_te[flag_el & (y_te == 1)].sum()  # avoided cost before review effort
+gross_down_te = BA["avoidable"] * test_df.cost_downstream.values[flag_el & (y_te == 1)].sum()  # of which downstream (A14)
 annual_impact = {
     "basis_year": 2024, "pos_per_year": len(year), "order_value_per_year_eur": float(year.po_value.sum()),
     "risk_cost_per_year_eur": float(year.cost.sum()), "risk_cost_share_of_order_value": float(year.cost.sum() / year.po_value.sum()),
@@ -188,6 +189,9 @@ annual_impact = {
     "alarms_per_year": float(flag_el.sum() * annual), "alarms_per_week": float(flag_el.sum() / (months * 52 / 12)),
     "review_cost_per_year_eur": float(flag_el.sum() * ALARM_COST * annual),
     "avoided_cost_per_year_eur": float(gross_te * annual),
+    "avoided_direct_cost_per_year_eur": float((gross_te - gross_down_te) * annual),  # handling + PO-value share
+    "avoided_downstream_cost_per_year_eur": float(gross_down_te * annual),  # A14 downstream damage
+    "downstream_cost_per_year_eur": float(year.cost_downstream.sum()),
     "return_per_euro_review": float(gross_te / (flag_el.sum() * ALARM_COST)),
     "risky_share_2024": float(year.po_risk_label.mean()),
     # net value per year for each ranking and avoidable share (A9 sensitivity), same scaling

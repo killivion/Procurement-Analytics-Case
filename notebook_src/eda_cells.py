@@ -199,8 +199,8 @@ EDA.update(share_problem_events=round(events.is_problem.mean(), 3),
 # %% [markdown]
 # ### 1.6 Text fields
 #
-# `header_text` and `item_text` are a mix of German (~70 %) and English (~30 %) and follow
-# templates ("<order type> für <material group> für <purpose>. <optional note>").
+# `header_text` and `item_text` are a mix of German (≈ 70 %) and English (≈ 30 %) and follow
+# templates ("[order type] für [material group] für [purpose]. [optional note]").
 # `comment` (event table) is English. Comments describe what happened *after* the order and are
 # therefore **not** usable as features for the PO itself (leakage, decision E3).
 

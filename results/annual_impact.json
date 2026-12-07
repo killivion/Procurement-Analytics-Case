@@ -16,6 +16,9 @@
   "alarms_per_week": 10.756923076923078,
   "review_cost_per_year_eur": 37756.799999999996,
   "avoided_cost_per_year_eur": 124921.09435999999,
+  "avoided_direct_cost_per_year_eur": 96421.09435999999,
+  "avoided_downstream_cost_per_year_eur": 28499.999999999996,
+  "downstream_cost_per_year_eur": 212750.0,
   "return_per_euro_review": 3.308572081320451,
   "risky_share_2024": 0.1555037856726849,
   "net_value_per_year_by_ranking": {

@@ -56,7 +56,7 @@ print(f"train {len(train_df):,} POs ({train_df.po_risk_label.mean():.1%} risky),
 #
 # The CV mirrors deployment: an **expanding window** – each fold trains on everything before its
 # validation block and validates on the next two months (Jun–Jul, Aug–Sep, Oct–Nov 2024). The
-# pooled out-of-fold scores of all three blocks (Jun–Nov 2024, ~250 risky POs) are also used to
+# pooled out-of-fold scores of all three blocks (Jun–Nov 2024, ≈ 250 risky POs) are also used to
 # set the alarm threshold (4.6).
 #
 # **Label maturity.** A PO's label is only complete once its problem events have arrived – up to
@@ -180,7 +180,7 @@ display(cv_results[show].round(3))
 # text (10 components).** Why this one:
 # - It has the best mean CV PR-AUC. Its lead over simpler variants and over `risk_score` alone is
 #   within the fold-to-fold spread – reported, not hidden; the model's value shows in € (4.6–4.8).
-# - Gradient boosting is not better: with ~500 risky training POs and mostly monotone effects
+# - Gradient boosting is not better: with ≈ 500 risky training POs and mostly monotone effects
 #   (higher `risk_score` → higher risk) there are no interactions for it to find.
 # - The L1 logit is transparent: every alarm can be explained by its coefficients (5.2, 5.3),
 #   and strong regularisation (small C) switches unhelpful features off.
@@ -243,6 +243,7 @@ max_sev = per_type.groupby("ebeln").severity.max()
 handling = max_sev.map(BA["handling_hours"]) * BA["hourly_rate_eur"] + max_sev.map(BA["downstream_eur"])
 po_cost = (handling + value_share * data.set_index("ebeln").po_value.reindex(value_share.index)).rename("cost")
 data["cost"] = data.ebeln.map(po_cost).fillna(0.0)
+data["cost_downstream"] = data.ebeln.map(max_sev.map(BA["downstream_eur"])).fillna(0.0)  # A14 part of cost
 assert ((data.cost > 0) == (data.po_risk_label == 1)).all()
 train_df["cost"] = train_df.ebeln.map(po_cost).fillna(0.0).values
 test_df = data[~data.is_train].reset_index(drop=True)

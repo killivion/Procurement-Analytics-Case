@@ -1,8 +1,8 @@
 # %% [markdown]
 # ### 3.1 What is in the texts? Templates and risk notes (training period)
 #
-# Every header and item text is a **template sentence** – "<order type> of <material> for
-# <context>", in German or English – optionally followed by a second sentence, a *note*.
+# Every header and item text is a **template sentence** – "[order type] of [material] for
+# [context]", in German or English – optionally followed by a second sentence, a *note*.
 #
 # **Words.** Which words in `header_text` + `item_text` go together with risky POs? Words that
 # occur in at least 40 training POs, ranked by the risky share of the POs containing them.
