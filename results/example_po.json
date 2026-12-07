@@ -1,0 +1,31 @@
+{
+  "ebeln": "4500003733",
+  "created": "2024-12-18",
+  "supplier_group": "Iota",
+  "country": "CN",
+  "po_value_eur": 20700.44,
+  "n_items": 6,
+  "risk_score": 2.0,
+  "lead_time_mean_days": 46.833333333333336,
+  "risk_prob": 0.18197294314617288,
+  "base_rate_test": 0.14485165794066318,
+  "expected_loss_eur": 807.122695358154,
+  "rank_in_week": 1,
+  "alarms_in_week": 15,
+  "pos_in_week": 76,
+  "reasons": [
+    "text pattern",
+    "long lead time"
+  ],
+  "outcome_events": [
+    {
+      "type": "LATE_DELIVERY",
+      "severity": 5,
+      "days_after_po": 38
+    }
+  ],
+  "first_problem_days_after_po": 38,
+  "realised_cost_eur": 6625.11,
+  "avoidable_cost_eur": 3312.555,
+  "check_cost_eur": 67.5
+}

@@ -21,6 +21,13 @@
   "downstream_cost_per_year_eur": 212750.0,
   "return_per_euro_review": 3.308572081320451,
   "risky_share_2024": 0.1555037856726849,
+  "break_even_avoidable_share": 0.15112259540086853,
+  "pilot_weeks": 13,
+  "pilot_checks": 139.84,
+  "pilot_expected_real_problems": 38.760000000000005,
+  "pilot_buyer_hours_per_week": 16.135384615384616,
+  "precision_test": 0.27717391304347827,
+  "base_rate_test": 0.14485165794066318,
   "net_value_per_year_by_ranking": {
     "L1 logit C=0.03 | tfidf-10": {
       "0.25": 8167.6933999999965,

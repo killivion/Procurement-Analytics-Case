@@ -133,6 +133,9 @@ print(f"{(lr.coef_[0] != 0).sum()} of {lr.coef_.shape[1]} model columns are non-
 # Example: the alarms of the first test week, highest expected loss first (outcome shown for
 # illustration only – it is not known when the list is produced). Most alarms are false alarms
 # (precision ≈ 28 %): the list says where a check is worth the time, not which PO will fail.
+#
+# Below the list, one worked example: the caught risky PO with the highest expected loss in the test
+# period, with its reasons, its rank in that week's list and what later happened (`results/example_po.json`).
 
 # %%
 X_te = prep.transform(test_df)
@@ -157,6 +160,32 @@ alarm_list = (pd.DataFrame({"ebeln": test_df.ebeln, "created": test_df.bedat.dt.
 alarm_list["why"] = [reasons(i) for i in alarm_list.index]
 print(f"first test week: {week.sum()} new POs, {flag_el[week.values].sum()} alarms")
 display(alarm_list)
+
+# one worked example for the deck: the caught risky PO with the highest expected loss in the test period
+cand = np.where(flag_el & (y_te == 1))[0]
+ex = int(cand[np.argmax(score_el[cand])])
+row = test_df.iloc[ex]
+raw = feat.set_index("ebeln").loc[row.ebeln]  # raw values known at creation
+wk = (test_df.bedat.dt.to_period("W") == row.bedat.to_period("W")).values
+ev = events[events.ebeln == row.ebeln].sort_values("event_ts")
+prob = ev[ev.is_problem & (ev.severity >= RISK_THRESHOLD)]
+top = contrib.iloc[ex].sort_values(ascending=False).head(3)
+example_po = {
+    "ebeln": str(row.ebeln), "created": str(row.bedat.date()), "supplier_group": str(raw.supplier_group),
+    "country": str(raw.country), "po_value_eur": float(raw.po_value), "n_items": int(raw.n_items),
+    "risk_score": float(raw.risk_score), "lead_time_mean_days": float(raw.lead_time_mean),
+    "risk_prob": float(p_main[ex]), "base_rate_test": float(y_te.mean()), "expected_loss_eur": float(score_el[ex]),
+    "rank_in_week": int((score_el[wk] > score_el[ex]).sum() + 1), "alarms_in_week": int(flag_el[wk].sum()),
+    "pos_in_week": int(wk.sum()),
+    "reasons": [REASON_LABELS.get(k, k) for k, v in top.items() if v > 0],
+    "outcome_events": [{"type": str(e.event_type), "severity": int(e.severity), "days_after_po": int(e.days_after_po)}
+                       for e in prob.itertuples()],
+    "first_problem_days_after_po": int(prob.days_after_po.min()),
+    "realised_cost_eur": float(row.cost), "avoidable_cost_eur": float(BA["avoidable"] * row.cost),
+    "check_cost_eur": float(ALARM_COST),
+}
+_ = (RES_DIR / "example_po.json").write_text(json.dumps(example_po, indent=2))
+display(pd.Series(example_po).to_frame("example PO"))
 
 # %% [markdown]
 # ### 5.4 Annual impact and where to look first
@@ -194,11 +223,22 @@ annual_impact = {
     "downstream_cost_per_year_eur": float(year.cost_downstream.sum()),
     "return_per_euro_review": float(gross_te / (flag_el.sum() * ALARM_COST)),
     "risky_share_2024": float(year.po_risk_label.mean()),
+    # avoidable share (A9) at which avoided cost equals review effort: below it the list does not pay
+    "break_even_avoidable_share": float(flag_el.sum() * ALARM_COST / c_te[flag_el & (y_te == 1)].sum()),
+    # a one-quarter pilot (13 weeks) at the test-period rates
+    "pilot_weeks": 13,
+    "pilot_checks": float(flag_el.sum() / (months * 52 / 12) * 13),
+    "pilot_expected_real_problems": float(flag_el.sum() / (months * 52 / 12) * 13 * y_te[flag_el].mean()),
+    "pilot_buyer_hours_per_week": float(flag_el.sum() / (months * 52 / 12) * (BA["review_hours"] + BA["action_hours"])),
+    "precision_test": float(y_te[flag_el].mean()), "base_rate_test": float(y_te.mean()),
     # net value per year for each ranking and avoidable share (A9 sensitivity), same scaling
     "net_value_per_year_by_ranking": {m: {str(a): float(v * annual) for a, v in g.set_index("avoidable").net_value_eur.items()}
                                       for m, g in test_value.groupby("model")},
 }
 display(pd.Series(annual_impact).to_frame("value"))
+print(f"break-even: the list pays as long as a check avoids ≥ {annual_impact['break_even_avoidable_share']:.0%} of a caught "
+      f"problem's cost (A9 assumes {BA['avoidable']:.0%}); a 13-week pilot ≈ {annual_impact['pilot_checks']:.0f} checks, "
+      f"≈ {annual_impact['pilot_expected_real_problems']:.0f} real problems, ≈ {annual_impact['pilot_buyer_hours_per_week']:.0f} buyer h/week")
 _ = (RES_DIR / "annual_impact.json").write_text(json.dumps(annual_impact, indent=2, default=float))
 
 # hotspots: realised risk cost / order value over the full history
