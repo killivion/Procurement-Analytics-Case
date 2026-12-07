@@ -1,18 +1,18 @@
 # %% [markdown]
-# ### 4.1 Model input: features and preprocessing
+# ### 4.3 Model input and preprocessing
 #
 # **Features** (all known when the PO is created):
-# - the 12 structured features pre-selected in 2.6 (`SELECTED`): supplier `risk_score`, the
+# - the structured features pre-selected in 4.2 (`SELECTED`): supplier `risk_score`, the
 #   supplier's time-correct problem history, order value, lead time, country, supplier group;
-# - the template text, either as sentence-embedding components (main variant) or TF-IDF
-#   components (comparison variant).
+# - the template text (3.3), as sentence-embedding components or as TF-IDF components – both
+#   variants compete in the cross-validation.
 #
 # **Preprocessing** is a scikit-learn `ColumnTransformer`, so it is fitted on the training fold only:
 # - numerical: median imputation + standardisation (the scale matters for the regularised logit);
 # - categorical (`country`, `supplier_group`): one-hot, categories with < 20 training POs pooled
 #   into one "infrequent" column, unseen categories ignored;
 # - text: PCA on the 768 embedding dimensions (or TF-IDF → truncated SVD), then standardised.
-#   The number of text components is a hyperparameter chosen in the time-series CV (4.2).
+#   The number of text components is a hyperparameter chosen in the time-series CV (4.5).
 
 # %%
 from sklearn.compose import ColumnTransformer
@@ -45,28 +45,25 @@ def make_features(text="emb", n_text=10, num=None, cat=None):
     return ColumnTransformer(parts, verbose_feature_names_out=False)
 
 train_df, test_df = data[data.is_train], data[~data.is_train]
+for variant in ["emb", "tfidf", None]:  # check: preprocessing leaves no missing values
+    assert not np.isnan(make_features(variant).fit_transform(train_df)).any()
 print(f"train {len(train_df):,} POs ({train_df.po_risk_label.mean():.1%} risky), "
-      f"test {len(test_df):,} POs ({test_df.po_risk_label.mean():.1%} risky)")
-print("numerical:", NUM)
-print("categorical:", {c: train_df[c].nunique() for c in CAT})
-print("missing values (train):", train_df[NUM].isna().sum()[lambda s: s > 0].to_dict())
-for variant in ["emb", "tfidf", None]:
-    Xt = make_features(variant).fit_transform(train_df)
-    print(f"text={variant!s:5}: {Xt.shape[1]} model columns, NaN after preprocessing: {np.isnan(Xt).sum()}")
+      f"test {len(test_df):,} POs ({test_df.po_risk_label.mean():.1%} risky); "
+      f"{len(NUM)} numerical, {len(CAT)} categorical features + text")
 
 # %% [markdown]
-# ### 4.2 Time-series cross-validation (decision E4)
+# ### 4.4 Time-series cross-validation (decision E4)
 #
-# All tuning and model selection happens inside the training period (Jan–Nov 2024); the test
-# period (Dec 2024 – Mar 2025) is scored once at the end. The CV mirrors deployment: an
-# **expanding window** – each fold trains on everything before its validation block and validates
-# on the next two months. The last block (Oct–Nov 2024) is also the validation set for the alarm
-# threshold (E7).
+# The CV mirrors deployment: an **expanding window** – each fold trains on everything before its
+# validation block and validates on the next two months (Jun–Jul, Aug–Sep, Oct–Nov 2024). The
+# pooled out-of-fold scores of all three blocks (Jun–Nov 2024, ~250 risky POs) are also used to
+# set the alarm threshold (4.6).
 #
-# **Label maturity.** A PO's label is only known once its problem events have arrived – up to
-# `LABEL_MATURITY_DAYS` after creation. Training on POs right up to the validation start would use
-# outcomes that were not yet known at that time. `gap_days` drops these immature POs from each
-# training fold; below we measure how much this matters.
+# **Label maturity.** A PO's label is only complete once its problem events have arrived – up to
+# ~90 days after creation. Training right up to the validation start uses outcomes not yet known
+# at that time. Check below: a simple structured-only logit, with and without dropping these
+# immature POs from each training fold (`gap_days`). The difference is negligible, so no gap is
+# used (`GAP_DAYS = 0`).
 
 # %%
 import warnings
@@ -115,46 +112,25 @@ probe = Pipeline([("prep", make_features(text=None)), ("clf", LogisticRegression
 gap_check = []
 for gap in [0, LABEL_MATURITY_DAYS]:
     folds, _ = cv_evaluate(probe, gap_days=gap)
-    display(folds.assign(gap_days=gap).round(3))
     gap_check.append({"gap_days": gap, **folds[["pr_auc", "roc_auc", "recall_top20"]].mean().round(3).to_dict()})
 gap_check = pd.DataFrame(gap_check)
 gap_check.to_csv(RES_DIR / "cv_gap_check.csv", index=False)
-print(f"label maturity: {LABEL_MATURITY_DAYS} days; train base rate {train_df.po_risk_label.mean():.1%}")
-display(gap_check)
-
-# %% [markdown]
-# **Decisions (E4 update):** no label-maturity gap (`GAP_DAYS = 0`, effect measured above as
-# negligible); the alarm threshold is chosen on the **pooled out-of-fold scores of all three
-# validation blocks** (Jun–Nov 2024, ~250 risky POs) instead of Oct–Nov alone (~100), so it is less noisy.
-# Example below: confusion matrix of the structured-only probe when the top 20 % of POs are flagged.
-
-# %%
+display(gap_check.set_index("gap_days"))
 GAP_DAYS = 0
-_, oof_probe = cv_evaluate(probe, gap_days=GAP_DAYS)
-pooled = oof_probe.notna()
-y_oof, p_oof = train_df.loc[pooled, "po_risk_label"].values, oof_probe[pooled].values
-flag = p_oof >= np.quantile(p_oof, 0.8)
-cm = pd.crosstab(pd.Series(y_oof, name="actual risky"), pd.Series(flag, name="flagged"))
-tp, fp, fn, tn = cm.loc[1, True], cm.loc[0, True], cm.loc[1, False], cm.loc[0, False]
-probe_cm = pd.DataFrame({"count": [tp, fp, fn, tn],
-                         "rate": [tp / (tp + fn), fp / (fp + tn), fn / (tp + fn), tn / (fp + tn)]},
-                        index=["true positive", "false positive", "false negative", "true negative"])
-probe_cm["share_of_alarms"] = [tp / (tp + fp), fp / (tp + fp), np.nan, np.nan]
-probe_cm.to_csv(RES_DIR / "probe_confusion_top20.csv")
-display(probe_cm.round(3))
 
 # %% [markdown]
-# ### 4.3 Model comparison in the CV (decision E6, E8)
+# ### 4.5 Model comparison: baselines, L1 logit, gradient boosting (decisions E6, E8)
 #
-# All candidates are scored with the same three expanding-window folds:
-# - **Baselines:** `risk_score` alone (the score the customer already has) and the supplier's
-#   problem history alone – a model has to beat these to be worth building.
-# - **L1 logistic regression** (sparse, explainable) over regularisation strengths and text variants:
-#   none, sentence embeddings with 5/10/20 PCA components, TF-IDF with 10 components.
-# - **Histogram gradient boosting** (captures non-linear effects and interactions).
-# - **Ablation without `risk_score`** (E8: its origin is an assumption – how much does the model rely on it?).
+# All candidates are scored with the same three folds:
+# - **Baselines:** `risk_score` alone and the supplier's problem history alone.
+# - **L1 logistic regression** over regularisation strengths C and text variants: none, sentence
+#   embeddings with 5/10/20 PCA components, TF-IDF with 10 components.
+# - **Histogram gradient boosting**, depth 2 and 3, with and without text.
+# - **Ablation without `risk_score`** (E8: its origin is unknown – how much does the model rely on it?).
 #
-# Ranking criterion: mean PR-AUC over the folds (rare class; the € view follows in 4.4).
+# Ranking criterion: mean PR-AUC over the folds (`pr_auc_sd` = spread between folds). The table
+# shows the five best configurations, the best gradient boosting, the baselines and the ablation;
+# all 30 are in the appendix (7.2) and `results/cv_model_comparison.csv`.
 
 # %%
 from sklearn.ensemble import HistGradientBoostingClassifier
@@ -194,15 +170,26 @@ for name, (fkw, clf) in CANDIDATES.items():
                     "pooled_pr_auc": average_precision_score(train_df.loc[pooled, "po_risk_label"], OOF[name][pooled])})
 cv_results = pd.DataFrame(cv_rows).sort_values("pr_auc", ascending=False).reset_index(drop=True)
 cv_results.to_csv(RES_DIR / "cv_model_comparison.csv", index=False)
-print(f"base rate (random PR-AUC) in validation blocks: {train_df.loc[pooled, 'po_risk_label'].mean():.3f}")
-display(cv_results.round(3))
+print(f"Random ranking would score PR-AUC ≈ {train_df.loc[pooled, 'po_risk_label'].mean():.3f} (base rate in the validation blocks).")
+show = (cv_results.index < 5) | cv_results.model.str.startswith("baseline") | cv_results.model.str.contains("no risk_score")
+show |= cv_results.index == cv_results.index[cv_results.model.str.startswith("HGB")][0]
+display(cv_results[show].round(3))
 
 # %% [markdown]
-# **Main model (decision E6, 2026-12-07): L1 logistic regression, C = 0.03, structured features +
-# TF-IDF text (10 components)** – best mean CV PR-AUC. Its lead over simpler variants and over
-# `risk_score` alone is within the fold-to-fold noise; this is reported, not hidden.
+# **Main model (decision E6): L1 logistic regression, C = 0.03, structured features + TF-IDF
+# text (10 components).** Why this one:
+# - It has the best mean CV PR-AUC. Its lead over simpler variants and over `risk_score` alone is
+#   within the fold-to-fold spread – reported, not hidden; the model's value shows in € (4.6–4.8).
+# - Gradient boosting is not better: with ~500 risky training POs and mostly monotone effects
+#   (higher `risk_score` → higher risk) there are no interactions for it to find.
+# - The L1 logit is transparent: every alarm can be explained by its coefficients (5.2, 5.3),
+#   and strong regularisation (small C) switches unhelpful features off.
+# - Without `risk_score` every model drops clearly (E8): it is the single most important input,
+#   so its origin must be confirmed with the customer.
+# - Sentence embeddings do not beat TF-IDF: the templates are short and repetitive, so the
+#   multilingual encoder brings no advantage here.
 #
-# ### 4.4 Business value and alarm threshold (decisions E7, E14)
+# ### 4.6 Business value and alarm threshold (decisions E7, E14)
 #
 # **All values below are assumptions** (PLAN.md §10, A1–A14). The cost of a risky PO is computed
 # from its *outcome* events – for evaluation only, never as a feature:
@@ -309,7 +296,7 @@ print(f"average cost of a risky PO (train): {train_df.loc[train_df.po_risk_label
       f"cost per alarm (check + action): {ALARM_COST:.2f} €; capacity: at most {BA['capacity_share']:.0%} of POs flagged")
 
 # %% [markdown]
-# ### 4.5 Final model and one-time test (Dec 2024 – Mar 2025)
+# ### 4.7 Final model and one-time test (Dec 2024 – Mar 2025)
 #
 # The main model and the baseline are refitted on the whole training period and scored once on
 # the test period with the thresholds fixed above. Net value is shown for 25 / 50 / 75 % avoidable
@@ -359,7 +346,7 @@ display(test_metrics.round(3))
 display(test_value.round(3))
 
 # %% [markdown]
-# ### 4.6 How much review is useful? Net value vs. review capacity
+# ### 4.8 How much review is useful? Net value vs. review capacity
 #
 # Each curve flags the top x % of POs by a ranking and shows the net value (A1–A12, 50 % avoidable).
 # Read it on the validation period (where decisions are made); the test period confirms it.
@@ -409,46 +396,3 @@ save(fig, "capacity_curve")
 peaks = (capacity_curve.loc[capacity_curve.groupby(["period", "ranking"]).net_value_eur.idxmax()]
          .pivot(index="ranking", columns="period", values=["share", "net_value_eur"]))
 display(peaks.round(2))
-
-# %% [markdown]
-# ### 4.7 Sensitivity: does the case hold under other assumptions?
-#
-# For each pair of *avoidable share* (A9) and *hours per alarm* (A2 + A12) the threshold is chosen
-# again on the validation period (expected-loss ranking, capacity 20 %) and the test net value is
-# reported. The framed cell is the base case.
-
-# %%
-AVOIDABLE_GRID = np.round(np.arange(0.1, 0.95, 0.1), 1)
-HOURS_GRID = [0.5, 1.0, 1.5, 2.0, 3.0]
-sens_rows = []
-for a in AVOIDABLE_GRID:
-    for h in HOURS_GRID:
-        kw = {"avoidable": a, "alarm_cost": h * BA["hourly_rate_eur"]}
-        t, _, _ = best_threshold(y_val, c_val, SCORES_VAL[MAIN_EL], **kw)
-        flag = SCORES_TE[MAIN_EL] >= t
-        sens_rows.append({"avoidable": a, "alarm_hours": h, "alarm_cost_eur": kw["alarm_cost"], "alarm_rate": flag.mean(),
-                          "net_value_eur": net_value(y_te, c_te, flag, **kw)})
-sensitivity = pd.DataFrame(sens_rows)
-sensitivity.to_csv(RES_DIR / "sensitivity_grid.csv", index=False)
-
-from matplotlib.colors import LinearSegmentedColormap, TwoSlopeNorm
-from matplotlib.patches import Rectangle
-
-grid = sensitivity.pivot(index="alarm_hours", columns="avoidable", values="net_value_eur") / 1000
-lim = np.abs(grid.values).max()
-cmap = LinearSegmentedColormap.from_list("div", ["#B5651D", "#F2F2F2", C_DARK])
-fig, ax = plt.subplots(figsize=(9, 3.8))
-ax.imshow(grid.values, cmap=cmap, norm=TwoSlopeNorm(0, -lim, lim), aspect="auto")
-for i, h in enumerate(grid.index):
-    for j, a in enumerate(grid.columns):
-        v = grid.iloc[i, j]
-        ax.text(j, i, f"{v:+.1f}", ha="center", va="center", fontsize=9, color="white" if abs(v) > 0.55 * lim else C_INK)
-bi, bj = HOURS_GRID.index(BA["review_hours"] + BA["action_hours"]), list(AVOIDABLE_GRID).index(BA["avoidable"])
-ax.add_patch(Rectangle((bj - 0.5, bi - 0.5), 1, 1, fill=False, ec=C_INK, lw=2))
-ax.set_xticks(range(len(grid.columns)), [f"{a:.0%}" for a in grid.columns])
-ax.set_yticks(range(len(grid.index)), [f"{h:g} h ({h * BA['hourly_rate_eur']:.0f} €)" for h in grid.index])
-ax.set(xlabel="share of a risky PO's cost avoided by an early alarm (A9)", ylabel="work per alarm (A2 + A12)")
-ax.grid(False)
-ax.set_title("Test net value (k€, Dec 2024–Mar 2025) under other assumptions; framed = base case")
-fig.tight_layout()
-save(fig, "sensitivity_grid")

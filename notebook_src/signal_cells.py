@@ -1,33 +1,47 @@
 # %% [markdown]
-# ### 2.5 Candidate features and signal screening (training data only)
+# ### 4.1 Modelling choices
 #
-# Before modelling, every candidate feature is built once and screened **on the training period
-# only** (`bedat` < 2024-12-01). The test period is not touched.
+# The framing from 2.0 holds (score at creation, only data known then, time split, € as the
+# measure of success). On top of it:
+# - **Validation:** all choices – features, model, threshold – are made inside the training period
+#   with an expanding-window cross-validation (4.4); the test period is scored once (4.7).
+# - **Metric:** ~16 % of POs are risky, so accuracy is meaningless. Models are ranked by
+#   **PR-AUC** (ranking quality on the rare class) and recall in the top 20 %; the alarm threshold
+#   follows from € net value within the buyers' capacity (4.6), not from probability 0.5.
+# - **Models:** two **baselines** a model must beat – the supplier `risk_score` the customer
+#   already has, and the supplier's problem history; an **L1 logistic regression** (sparse,
+#   explainable, robust with ~500 risky training POs); **gradient boosting** as a non-linear
+#   challenger that can find interactions.
+
+# %% [markdown]
+# ### 4.2 Feature candidates, screening and pre-selection (decision E13, training data only)
 #
-# **How the candidates are built (all known at `bedat`):**
+# Every candidate feature is built once and screened **on the training period only**.
+#
+# **Candidates (all known at `bedat`):**
 # - *EKKO / LFA1 columns* as they are, plus `supplier_group`: the 200 supplier numbers share
-#   20 names, which are 10 company groups in a German and an English variant (first word of `name1`).
-# - *EKPO aggregates* per PO: counts, quantity, value (`menge × price`, assumption E9), lead time.
-# - *Text template slots*: the texts follow templates ("<order type> for <material> …"). Order type,
-#   material category and language are extracted with fixed DE/EN dictionaries. `has_risk_note`
-#   (the phrases from 2.4, derived on training data) is the keyword baseline.
+#   20 names, which are 10 company groups in a German and an English variant.
+# - *EKPO aggregates* per PO: counts, quantity, value (assumption E9), lead time.
+# - *Text template slots*: order type, material category and language, extracted from the
+#   templates with fixed DE/EN dictionaries.
 # - *Supplier history*, computed **time-correctly**: for a PO created on day `t`, only POs created
-#   and events that happened **before day `t`** count. A problem that surfaces after `t` – even for
-#   an older PO – is invisible, exactly as it would be in production. Shrunk rates pull suppliers
-#   with little history towards the overall rate (prior strength M = 10 POs).
+#   and events that happened **before day `t`** count – a problem that surfaces after `t`, even
+#   for an older PO, is invisible, exactly as in production. Rates are shrunk towards the overall
+#   rate for suppliers with little history (prior strength M = 10 POs).
 #
-# Not candidates: IDs (`ebeln`, `ebelp`, `lifnr`, `matnr` – 14,970 distinct materials), `name1`
-# (same information as `supplier_group`), and anything from the PO's own events (label source).
+# Not candidates: IDs (`ebeln`, `lifnr`, `matnr` – almost one material number per item), `name1`
+# (same information as `supplier_group`), anything from the PO's own events (label source).
 #
-# **How the signal is measured (one row per feature):**
-# - `auc`: univariate ROC-AUC of the feature alone, direction-free (0.5 = no signal, 1 = perfect).
-#   Categoricals are target-encoded with cross-fitting (out-of-fold), so they are not flattered.
-# - `p_value`: chi² test (categorical/binary) or Mann-Whitney U (numeric). Small p = the
-#   difference is unlikely to be chance; it says nothing about how *large* the effect is.
-# - `effect`: risky share at the low vs. high end (quintiles or levels with ≥ 30 POs).
-# - `auc_h1` / `auc_h2`: the same AUC in Jan–Jun vs. Jul–Nov 2024 – a quick stability check.
-# - `corr_group`: features linked by a chain of pairs with |Spearman ρ| ≥ 0.7 (categoricals via
-#   their target encoding) form a group; from each group one member is enough.
+# **Screening (one row per feature):** `auc` = ROC-AUC of the feature alone, direction-free
+# (0.5 = no signal; categoricals target-encoded out-of-fold); `p_value` = chi² or Mann-Whitney U
+# test; `effect` = risky share at the low vs. high end; `corr_group` = features linked by
+# |Spearman ρ| ≥ 0.7, of which one is enough.
+#
+# **Pre-selection rule:** (1) drop features without signal (p ≥ 0.05 or AUC < 0.52); (2) keep one
+# feature per correlated group – the one most self-explanatory to a business reader (`po_value`,
+# `lead_time_mean`, `sup_severe_events_90d`); (3) drop `release_indicator` in any case (approval
+# may be set after creation – a timing leak). `has_risk_note` is not a feature (E12). The final
+# selection *within* this set happens inside the cross-validation (L1 regularisation, 4.5).
 
 # %%
 from scipy.cluster.hierarchy import fcluster, linkage
@@ -67,9 +81,6 @@ ITEM_MATERIALS = {
 }
 TEMPLATE = r"^(.*?) (?:von|of|for|für|aus) "
 
-def first_sentence(s):
-    return s.str.split(". ", n=1, regex=False).str[0]
-
 def order_type(s, mapping):
     """Map the template's leading phrase (DE or EN) to a canonical order/delivery type."""
     lookup = {phrase: key for key, phrases in mapping.items() for phrase in phrases}
@@ -105,20 +116,15 @@ feat["header_order_type"] = order_type(hdr, HEADER_TYPES).values
 feat["header_material"] = material(hdr, HEADER_MATERIALS).values
 lead = first_sentence(hdr).str.extract(TEMPLATE)[0].str.lower()
 feat["text_lang_de"] = lead.isin(DE_LEADS).values
-print("unmapped template slots:", {c: int((feat[c] == "unknown").sum()) for c in
-      ["header_order_type", "header_material", "item_delivery_main", "item_material_main"]})
-
-# %% [markdown]
-# **Time-correct supplier history.** `count_before` counts, for each PO, the dated records of the
-# same key (supplier, group, supplier × company code) that lie strictly before the PO's creation
-# day – optionally only within a window of the last `window` days.
 
 # %%
+# time-correct supplier history: count the dated records of the same key (supplier, group,
+# supplier × company code) strictly before the PO's creation day, optionally within a window
 def count_before(po_keys, po_t, rec_keys, rec_t, window_days=None):
     recs = pd.DataFrame({"k": rec_keys, "t": rec_t}).sort_values("t")
     times = {k: g.t.values for k, g in recs.groupby("k")}
     n = np.zeros(len(po_t))
-    last = np.full(len(po_t), np.datetime64("NaT"), dtype="datetime64[ns]")
+    last = np.full(len(po_t), np.datetime64("NaT", "ns"))
     for i, (k, t) in enumerate(zip(po_keys, po_t)):
         arr = times.get(k)
         if arr is None:
@@ -161,7 +167,6 @@ for k, t, lt in zip(feat.lifnr, t_po, feat.lead_time_mean):
     prev = feat.loc[(feat.lifnr == k) & (feat.bedat.values < t), "lead_time_mean"]
     prior_lt.append(lt / prev.median() if len(prev) else 1.0)
 feat["lead_time_rel_supplier"] = prior_lt
-print(f"{feat.shape[1] - 5} candidate columns built for {len(feat):,} POs")
 
 # %%
 FEATURES = {  # name: (source, kind, short explanation)
@@ -255,26 +260,7 @@ pairs = rho.where(np.triu(np.ones(rho.shape, bool), 1)).stack().rename("spearman
 pairs = pairs[pairs.spearman.abs() >= 0.5].sort_values("spearman", key=abs, ascending=False)
 pairs.to_csv(RES_DIR / "feature_corr_pairs.csv", index=False)
 
-with pd.option_context("display.max_colwidth", 70, "display.width", 250):
-    display(signals.style.format({"auc": "{:.3f}", "auc_h1": "{:.3f}", "auc_h2": "{:.3f}", "p_value": "{:.1e}"})
-            .background_gradient(subset=["auc"], cmap="Greens", vmin=0.5, vmax=1.0))
-    display(pairs.round(2))
 
-# %% [markdown]
-# ### 2.6 Feature pre-selection (decision E13)
-#
-# Rule, applied to the training-period table above:
-# 1. **Drop features without signal:** p ≥ 0.05 or AUC < 0.52.
-# 2. **One feature per correlated group:** keep the member that is most self-explanatory to a
-#    business reader. Value/size group → `po_value` (order value in €); lead-time group →
-#    `lead_time_mean`; recent-problems group → `sup_severe_events_90d`.
-# 3. `release_indicator` is dropped in any case: approval may be set after creation (timing leak).
-#
-# `has_risk_note` is **not** a model feature: it is the keyword-rule baseline. The model gets the
-# text through sentence embeddings and has to learn the risk notes itself. The final selection
-# within this set happens inside the time-series CV.
-
-# %%
 GROUP_PICK = {"po_value", "lead_time_mean", "sup_severe_events_90d"}
 sig = signals.set_index("feature")
 no_signal = sig.index[(sig.p_value >= 0.05) | (sig.auc < 0.52)].tolist()
@@ -285,13 +271,16 @@ assert keep_groups.is_unique and set(keep_groups) <= set(sig.loc[grouped, "corr_
 SELECTED = [f for f in sig.index if f not in no_signal + group_drop + ["release_indicator", "has_risk_note"]]
 selection = sig.assign(decision=np.select(
     [sig.index.isin(SELECTED), sig.index == "has_risk_note", sig.index.isin(no_signal), sig.index.isin(group_drop)],
-    ["keep", "baseline only", "drop: no signal", "drop: correlated"], "drop"))[["corr_group", "auc", "p_value", "decision"]]
-selection.reset_index().to_csv(RES_DIR / "feature_selection.csv", index=False)
-display(selection.style.format({"auc": "{:.3f}", "p_value": "{:.1e}"}))
-print(f"Selected {len(SELECTED)} structured features (+ text embeddings):", SELECTED)
+    ["keep", "reference only (E12)", "drop: no signal", "drop: correlated"], "drop"))
+selection.reset_index()[["feature", "corr_group", "auc", "p_value", "decision"]].to_csv(RES_DIR / "feature_selection.csv", index=False)
+with pd.option_context("display.max_colwidth", 80):
+    display(selection[["explanation", "auc", "p_value", "effect", "corr_group", "decision"]]
+            .style.format({"auc": "{:.3f}", "p_value": "{:.1e}"})
+            .background_gradient(subset=["auc"], cmap="Greens", vmin=0.5, vmax=1.0))
+print(f"Selected {len(SELECTED)} structured features:", ", ".join(SELECTED))
 
 # %% [markdown]
-# **Reading the table.** The ranking is univariate: it shows what each feature carries *on its
-# own*. Features with a weak AUC can still help in combination, and strongly correlated features
-# (same `corr_group`) share their signal – the model needs only one of them. The final selection
-# is made inside the time-series cross-validation (embedded L1 / permutation importance), not here.
+# **Reading the table.** Apart from the risk notes (excluded, E12), `risk_score` leads clearly.
+# Next come the size of the PO (lead-time spread, number of items, quantity, value – one correlated
+# group) and the supplier's history; header fields and most text attributes are close to AUC 0.5. The ranking is univariate: weak features can still help in combination, and
+# features in one `corr_group` share their signal.

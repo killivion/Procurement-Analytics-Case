@@ -1,5 +1,27 @@
 # %% [markdown]
-# ### 2.1 Risk label: definition and threshold choice (decision E1)
+# ### 2.0 Framing decisions (made before the detailed analysis)
+#
+# These choices follow from the business question, not from the data, so they are fixed first.
+#
+# - **When is a PO scored? At creation (`bedat`).** This is the earliest moment at which header,
+#   items and supplier are known, and problems surface only 3–75 days later (1.5) – enough time
+#   to act: confirm the date, expedite, prepare a backup supplier or an incoming inspection.
+#   The same score could be shown even earlier, *while the buyer drafts the PO*: all inputs are
+#   known then, and the buyer could still switch supplier or allow more lead time. Re-scoring the
+#   PO during its life as reminders and confirmations arrive is a natural extension (section 6).
+# - **Unit = one PO (`ebeln`).** Buyers act per order; item data are aggregated to the PO.
+# - **What may be a feature?** Only what is known at creation: EKKO, EKPO, LFA1 and the history of
+#   *earlier* POs. The PO's own events (and their comments) are its outcome – they define the
+#   label and are never features (leakage, E3).
+# - **Time-based split.** Training Jan–Nov 2024, test Dec 2024 – Mar 2025, used once at the end.
+#   Every analysis that informs a choice (label threshold, features, model, alarm threshold) uses
+#   the training period only. A random split would let the model learn from the future.
+# - **Success is measured in €, under the team's capacity.** An alarm costs buyer time, a caught
+#   problem saves part of its cost; the alarm threshold is set for net value (4.6), with explicit,
+#   labelled assumptions.
+
+# %% [markdown]
+# ### 2.1 Risk label: definition and threshold (decision E1)
 #
 # **Definition.** A PO is *risky* (`po_risk_label = 1`) if at least one **problem event**
 # (`LATE_DELIVERY`, `QUALITY_ISSUE`, `VENDOR_NOT_RESPONDING`) with **severity ≥ 3** occurs for it.
@@ -15,10 +37,19 @@
 # - Severity ≥ 3 still leaves ~15 % positives (~650 POs) – enough to train and evaluate a model.
 # - The supplier signal (risk_score 4–5 vs 1–2) is clearly stronger at ≥ 3 than at ≥ 1, i.e. the
 #   label captures something systematic rather than random small incidents (figure below).
-# - ≥ 3 is the natural break in the data: POs that carry a risk note in their text (section 2.4)
+# - ≥ 3 is the natural break in the data: POs that carry a risk note in their text (3.1)
 #   have a worst severity of exactly 3–5, all other POs almost only 0–2.
 #
-# The threshold is chosen on the **training period only**; the sensitivity to s = 1…5 is reported.
+# The threshold is chosen on the **training period only**; the figure after the next cell shows
+# the alternatives s = 1…5.
+#
+# ### 2.2 + 2.3 PO-level dataset: item aggregates joined with header and supplier
+#
+# One row per PO (`ebeln`): the EKKO header, joined with the supplier (LFA1) and these item
+# aggregates from EKPO: number of items, total quantity, total value (Σ quantity × price,
+# assumption E9), mean and shortest requested lead time (`eindt − bedat`; the shortest lead time
+# is the earliest delivery date relative to creation). The label is added from PO_EVENTS. Event
+# columns are prefixed `out_` and never used as features.
 #
 # **Scope (decision E11): only POs with at least one item.** 732 POs (15 %) have a header but no
 # items – no material, no quantity, no delivery date – and none of them has a single event. They
@@ -40,7 +71,7 @@ display(scope.round(3))
 n_empty = int(po.n_items.isna().sum())
 po = po[po.n_items.notna()].reset_index(drop=True)
 po["n_items"] = po["n_items"].astype(int)
-print(f"Excluded {n_empty} POs without items; modelling population: {len(po):,} POs")
+print(f"Excluded {n_empty} POs without items; modelling population: {len(po):,} POs.", end=" ")
 
 # outcome columns (known only after the PO) – prefixed out_ and never used as features
 problem = events[events.is_problem]
@@ -56,13 +87,16 @@ thresholds = pd.DataFrame([{
     "rate_risk_score_4_5": (train.loc[train.risk_score >= 4, "out_max_problem_severity"] >= s).mean(),
 } for s in range(1, 6)])
 thresholds["supplier_lift"] = thresholds.rate_risk_score_4_5 / thresholds.rate_risk_score_1_2
-display(thresholds.round(3))
 
 RISK_THRESHOLD = 3
 po["po_risk_label"] = (po.out_max_problem_severity >= RISK_THRESHOLD).astype(int)
 train = po[po.is_train]
 print(f"Label: severity >= {RISK_THRESHOLD} -> risky share {po.po_risk_label.mean():.1%} overall, "
       f"{train.po_risk_label.mean():.1%} in training period ({train.po_risk_label.sum()} of {len(train)} POs)")
+EDA.update(n_pos_without_items=n_empty, n_pos_in_scope=len(po), risk_threshold=RISK_THRESHOLD, risky_share_all=round(po.po_risk_label.mean(), 4),
+           risky_share_train=round(train.po_risk_label.mean(), 4), risky_pos_all=int(po.po_risk_label.sum()),
+           n_train=int(po.is_train.sum()), n_test=int((~po.is_train).sum()),
+           threshold_table=thresholds.round(4).to_dict(orient="records"))
 
 # %%
 fig, axes = plt.subplots(1, 3, figsize=(16, 4.4), gridspec_kw={"width_ratios": [1.1, 1, 1.1]})
@@ -97,36 +131,12 @@ fig.tight_layout()
 save(fig, "fig06_label_threshold")
 
 # %% [markdown]
-# **Censoring check.** Events arrive up to 90 days after the PO and the data end on 2025-06-19,
-# so the newest POs could be under-labelled. The risky share per month stays flat, also for
-# Jan–Mar 2025, so no correction is needed (descriptive check, not used for any model choice).
-
-# %%
-monthly_rate = po.groupby(po.bedat.dt.to_period("M")).po_risk_label.agg(["sum", "size"])
-lo, hi = wilson(monthly_rate["sum"], monthly_rate["size"])
-x = np.arange(len(monthly_rate))
-fig, ax = plt.subplots(figsize=(12, 3.8))
-ax.fill_between(x, lo, hi, color=C_SAGE, alpha=0.35, linewidth=0, label="95 % interval")
-ax.plot(x, monthly_rate["sum"] / monthly_rate["size"], "-o", color=C_DARK, lw=2, ms=7, label="risky share")
-ax.axhline(po.po_risk_label.mean(), color=C_GREY, ls="--", lw=1)
-ax.axvspan(x[monthly_rate.index >= TRAIN_END.to_period("M")][0] - 0.5, x[-1] + 0.5, color=C_TEAL, alpha=0.08)
-ax.text(x[-1], hi.max(), "test period", ha="right", color=C_TEAL, fontsize=9)
-ax.set_xticks(x, monthly_rate.index.astype(str), rotation=60)
-ax.yaxis.set_major_formatter(plt.FuncFormatter(lambda v, _: f"{v:.0%}")); ax.set_ylim(0, hi.max() * 1.15)
-ax.set_title("Risky share per month is stable (≈ 9–16 %) – no sign that recent POs are under-labelled")
-ax.legend(fontsize=9, loc="lower left")
-save(fig, "fig07_label_over_time")
-
-EDA.update(n_pos_without_items=n_empty, n_pos_in_scope=len(po), risk_threshold=RISK_THRESHOLD, risky_share_all=round(po.po_risk_label.mean(), 4),
-           risky_share_train=round(train.po_risk_label.mean(), 4), risky_pos_all=int(po.po_risk_label.sum()),
-           n_train=int(po.is_train.sum()), n_test=int((~po.is_train).sum()),
-           threshold_table=thresholds.round(4).to_dict(orient="records"))
-
-# %% [markdown]
-# ### 2.2 What drives risk? (training period only)
+# ### 2.4 Which features could be useful? (training period only)
 #
-# Risky share per group with 95 % intervals. The dashed line is the overall share. Groups whose
-# interval crosses the line are not distinguishable from average.
+# A first look at what goes together with risky POs, before any model: the risky share per
+# group with 95 % intervals (dashed line = overall share; a group whose interval crosses the line
+# is not distinguishable from average). Three views: categorical attributes, the supplier, and
+# size / lead time. The text is analysed in Task 3; the full candidate list is screened in 4.2.
 
 # %%
 def rate_table(df, col):
@@ -156,11 +166,10 @@ fig.tight_layout()
 save(fig, "fig08_risk_by_category")
 
 # %% [markdown]
-# **Supplier history.** If suppliers have a persistent risk level, the share of risky POs a
-# supplier had *in the past* is a leakage-free feature at PO creation (decision E2/E3).
-# Check: supplier risky share in Jan–Jun 2024 vs. Jul–Nov 2024. With only ~12 POs per supplier
-# and half-year the shares are noisy, so a weak correlation is expected; the history feature
-# will be smoothed towards the overall rate.
+# **The supplier.** If suppliers have a persistent risk level, the share of risky POs a supplier
+# had *in the past* is a leakage-free feature at PO creation (decision E2/E3). Check: supplier
+# risky share in Jan–Jun vs. Jul–Nov 2024. With ~12 POs per supplier and half-year the shares are
+# noisy, so the history feature is smoothed towards the overall rate (4.2).
 
 # %%
 h1 = train[train.bedat < "2024-07-01"].groupby("lifnr").po_risk_label.mean()
@@ -205,13 +214,11 @@ fig.suptitle(f"Suppliers differ in risk (risk_score, concentration), but a suppl
              x=0.01, ha="left", fontweight="bold", fontsize=13)
 fig.tight_layout()
 save(fig, "fig09_supplier_risk")
-print(f"Correlation supplier risky share H1 vs H2 2024: {r_pers:.2f}; supplier share vs risk_score: {rs.risky.div(rs.pos).corr(rs.risk_score):.2f}")
 EDA.update(supplier_persistence_r=round(r_pers, 3), top20_suppliers_share_of_risky=round(float(top20), 3))
 
 # %% [markdown]
-# ### 2.3 Numerical drivers (training period)
-#
-# Risky share per quintile of PO value, quantity and lead time, and per number of items.
+# **Size and lead time.** Risky share per quintile of PO value, quantity and lead time, and per
+# number of items.
 
 # %%
 fig, axes = plt.subplots(1, 4, figsize=(17, 4))
@@ -232,117 +239,18 @@ axes[3].axhline(overall, color=C_GREY, ls="--", lw=1); axes[3].set_title("Number
 axes[3].set_xticks(g.index, [f"{i}\n(n={n})" for i, n in zip(g.index, g["size"])], fontsize=8)
 axes[3].yaxis.set_major_formatter(plt.FuncFormatter(lambda v, _: f"{v:.0%}"))
 axes[0].set_ylabel("risky share")
-fig.suptitle("Size and lead time matter little: risky share stays near the average across all quintiles",
+fig.suptitle("Bigger POs are riskier: the share rises with the number of items; value and quantity follow it, lead time hardly",
              x=0.01, ha="left", fontweight="bold", fontsize=13)
 fig.tight_layout()
 save(fig, "fig10_numeric_drivers")
 
 # %% [markdown]
-# ### 2.4 Text signal (training period)
-#
-# Which words in `header_text` + `item_text` go together with risky POs? Words that occur in at
-# least 40 training POs, ranked by the risky share of POs containing them. This is a first look;
-# the model uses sentence embeddings instead of single words.
-
-# %%
-po_text = (ekko.set_index("ebeln").header_text + " " + ekpo.groupby("ebeln").item_text.agg(" ".join)).reindex(po.ebeln)
-tokens = po_text.str.lower().str.findall(r"[a-zäöüß\-]{4,}").apply(set)
-tok_train = tokens.reindex(train.ebeln)
-y_train = train.set_index("ebeln").po_risk_label
-exploded = tok_train.explode().rename("word").to_frame().join(y_train)
-wstats = exploded.groupby("word").po_risk_label.agg(["sum", "size"]).query("size >= 40")
-wstats["rate"] = wstats["sum"] / wstats["size"]
-wstats["lo"], wstats["hi"] = wilson(wstats["sum"], wstats["size"])
-top_w = pd.concat([wstats.nlargest(12, "rate"), wstats.nsmallest(8, "rate")]).sort_values("rate")
-
-fig, ax = plt.subplots(figsize=(11, 6.5))
-y = np.arange(len(top_w))
-cols = [C_DARK if r > overall else C_SAGE for r in top_w.rate]
-ax.hlines(y, top_w.lo, top_w.hi, color="#DDDDDD", lw=4)
-ax.scatter(top_w.rate, y, color=cols, s=60, zorder=3)
-ax.axvline(overall, color=C_GREY, ls="--", lw=1)
-ax.set_yticks(y, [f"{w}  (n={n})" for w, n in zip(top_w.index, top_w["size"])], fontsize=9)
-ax.xaxis.set_major_formatter(plt.FuncFormatter(lambda v, _: f"{v:.0%}"))
-ax.set_xlabel("risky share of POs whose texts contain the word (95 % interval)")
-ax.set_title("Words in PO texts with the highest and lowest risky share")
-save(fig, "fig11_text_words")
-n_sig = int(((wstats.lo > overall) | (wstats.hi < overall)).sum())
-print(f"{len(wstats)} frequent words; {n_sig} differ significantly from the average risky share ({overall:.1%})")
-EDA.update(n_frequent_words=len(wstats), n_words_significant=n_sig)
-
-# %% [markdown]
-# ### 2.5 Risk notes in the PO texts – the strongest signal
-#
-# The texts consist of a template sentence plus an optional second sentence (a *note*). Some
-# notes are explicit risk warnings written by the buyer, in German or English, e.g.
-# "Vorlieferung war verspätet, erhöhte Aufmerksamkeit erforderlich." or
-# "supplier operating at capacity limit, risk of delay."
-#
-# Below, every distinct note is listed with the risky share of the POs that carry it (training
-# period). **Assumption (E12):** header and item texts are written when the PO is created and not
-# edited after problems occur. In SAP texts can be changed later – this must be confirmed with the
-# customer before go-live, otherwise the text signal would be leakage.
-
-# %%
-def note_of(text):
-    parts = text.split(". ", 1)
-    return parts[1].strip() if len(parts) == 2 and parts[1].strip() else None
-
-item_notes = ekpo.assign(note=ekpo.item_text.map(note_of)).dropna(subset=["note"])[["ebeln", "note"]]
-head_notes = ekko.assign(note=ekko.header_text.map(note_of)).dropna(subset=["note"])[["ebeln", "note"]]
-notes = pd.concat([head_notes.assign(field="header"), item_notes.assign(field="item")]).drop_duplicates(["ebeln", "note"])
-notes = notes.merge(po[["ebeln", "po_risk_label", "is_train"]], on="ebeln")
-nstats = notes[notes.is_train].groupby(["note", "field"]).po_risk_label.agg(["sum", "size"]).reset_index()
-nstats["rate"] = nstats["sum"] / nstats["size"]
-nstats = nstats.sort_values(["rate", "size"])
-display(nstats.sort_values("rate", ascending=False).round(3))
-
-RISK_NOTES = set(nstats.loc[(nstats.rate >= 0.95) & (nstats["size"] >= 10), "note"])  # derived on training data only
-po["has_risk_note"] = po.ebeln.isin(notes.loc[notes.note.isin(RISK_NOTES), "ebeln"])
-train = po[po.is_train]
-cov = pd.crosstab(train.has_risk_note, train.po_risk_label)
-print(f"{len(RISK_NOTES)} risk-note phrases (DE+EN). Training period:")
-print(f"  POs with a risk note:    {cov.loc[True].sum():>5}  -> risky share {cov.loc[True, 1] / cov.loc[True].sum():.1%}")
-print(f"  POs without a risk note: {cov.loc[False].sum():>5}  -> risky share {cov.loc[False, 1] / cov.loc[False].sum():.1%}")
-print(f"  Risky POs that carry a note: {cov.loc[True, 1] / cov[1].sum():.1%}")
-
-fig, axes = plt.subplots(1, 3, figsize=(17, 6), gridspec_kw={"width_ratios": [1.9, 0.8, 1.1]})
-y = np.arange(len(nstats))
-cols = [C_DARK if n in RISK_NOTES else C_SAGE for n in nstats.note]
-axes[0].barh(y, nstats.rate, color=cols, height=0.7)
-labels = [(n if len(n) <= 62 else n[:60] + "…") + f"  (n={k})" for n, k in zip(nstats.note, nstats["size"])]
-axes[0].set_yticks(y, labels, fontsize=8)
-axes[0].xaxis.set_major_formatter(plt.FuncFormatter(lambda v, _: f"{v:.0%}"))
-axes[0].axvline(train.po_risk_label.mean(), color=C_GREY, ls="--", lw=1)
-axes[0].set_title("Risky share per text note", fontsize=11); axes[0].set_xlim(0, 1.05)
-
-share = train.groupby("has_risk_note").po_risk_label.mean()
-counts = train.has_risk_note.value_counts()
-axes[1].bar([0, 1], [share[False], share[True]], color=[C_SAGE, C_DARK], width=0.6)
-for i, key in enumerate([False, True]):
-    axes[1].text(i, share[key] + 0.02, f"{share[key]:.1%}\n({counts[key]:,} POs)", ha="center", fontsize=10)
-axes[1].set_xticks([0, 1], ["no risk note", "risk note"]); axes[1].set_ylim(0, 1.15)
-axes[1].yaxis.set_major_formatter(plt.FuncFormatter(lambda v, _: f"{v:.0%}"))
-axes[1].set_title("Risky share", fontsize=11)
-
-sev = pd.crosstab(train.out_max_problem_severity, train.has_risk_note)
-x = np.arange(len(sev))
-axes[2].bar(x - 0.2, sev[False], width=0.4, color=C_SAGE, label="no risk note")
-axes[2].bar(x + 0.2, sev[True], width=0.4, color=C_DARK, label="risk note")
-axes[2].set_xticks(x, ["none"] + [str(i) for i in sev.index[1:]]); axes[2].set_yscale("log")
-axes[2].axvline(RISK_THRESHOLD - 0.5, color=C_YELLOW, lw=2)
-axes[2].set_title("Worst problem severity (log scale)", fontsize=11); axes[2].set_xlabel("max severity"); axes[2].legend(fontsize=9)
-fig.suptitle(f"Buyers already write the warning into the order: {cov.loc[True, 1] / cov[1].sum():.0%} of risky POs carry a risk note, and every PO with one turned risky",
-             x=0.01, ha="left", fontweight="bold", fontsize=13)
-fig.tight_layout()
-save(fig, "fig12_risk_notes")
-EDA.update(n_risk_note_phrases=len(RISK_NOTES), risky_share_with_note_train=round(float(share[True]), 4),
-           risky_share_without_note_train=round(float(share[False]), 4),
-           share_risky_with_note_train=round(float(cov.loc[True, 1] / cov[1].sum()), 4),
-           share_pos_with_note_train=round(float(train.has_risk_note.mean()), 4))
-
-# %%
-import json
-with open(RES_DIR / "eda_summary.json", "w") as f:
-    json.dump(EDA, f, indent=2, default=float)
-print(json.dumps({k: v for k, v in EDA.items() if k != "threshold_table"}, indent=2, default=float))
+# **What this suggests for the features.**
+# - The supplier carries the signal: its `risk_score` clearly, its own past problems weakly but
+#   persistently → time-correct, smoothed supplier history features (4.2).
+# - Country, document type, company code and release status barely matter on their own.
+# - **Size matters:** the risky share rises with the number of items (about 9 % with one item,
+#   23 % with six). Value and quantity grow with the item count and show the same trend; lead
+#   time hardly matters. The value also decides *how much* is at stake – it returns in the € business
+#   case (4.6).
+# - The text templates (Task 3) add the order and material type.

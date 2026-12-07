@@ -7,11 +7,14 @@
 
 # %%
 import re
+import warnings
 from pathlib import Path
 
 FIG_DIR, RES_DIR = Path("figures"), Path("results")
 FIG_DIR.mkdir(exist_ok=True)
 RES_DIR.mkdir(exist_ok=True)
+# library deprecation notices (sklearn TargetEncoder API) only clutter the output
+warnings.filterwarnings("ignore", category=FutureWarning, module="sklearn")
 
 # cavalis master colours (slide 6); checked for colour-blind separation
 C_DARK, C_SAGE, C_YELLOW, C_TEAL = "#314A43", "#8DAB8E", "#F7C329", "#0097A7"
@@ -46,10 +49,10 @@ PROBLEM_EVENTS = ["LATE_DELIVERY", "QUALITY_ISSUE", "VENDOR_NOT_RESPONDING"]
 EDA = {}  # key numbers, written to results/eda_summary.json
 
 # %% [markdown]
-# ### 1.2 Typed copies and data quality
+# ### 1.2 Schemas and data quality
 #
-# Keys are cast to string, dates parsed. Then: duplicates, missing values and referential
-# integrity between the four tables.
+# Keys are cast to string, dates parsed. The table lists each table's columns and checks
+# duplicates, missing values and referential integrity between the four tables.
 
 # %%
 lfa1 = df_lfa1.copy()
@@ -67,6 +70,7 @@ events["event_ts"] = pd.to_datetime(events["event_ts"])
 ekko["release_indicator"] = ekko["release_indicator"].astype(str).str.lower().eq("true")
 
 quality = pd.DataFrame({
+    "columns": [", ".join(df.columns) for df in (lfa1, ekko, ekpo, events)],
     "rows": [len(lfa1), len(ekko), len(ekpo), len(events)],
     "duplicate keys": [lfa1.lifnr.duplicated().sum(), ekko.ebeln.duplicated().sum(),
                        ekpo.duplicated(["ebeln", "ebelp"]).sum(), events.id.duplicated().sum()],
@@ -75,13 +79,13 @@ quality = pd.DataFrame({
     "orphan foreign keys": [0, (~ekko.lifnr.isin(lfa1.lifnr)).sum(),
                             (~ekpo.ebeln.isin(ekko.ebeln)).sum(), (~events.ebeln.isin(ekko.ebeln)).sum()],
 }, index=["LFA1", "EKKO", "EKPO", "PO_EVENTS"])
-display(quality)
+with pd.option_context("display.max_colwidth", 120):
+    display(quality)
 
 n_no_items = (~ekko.ebeln.isin(ekpo.ebeln)).sum()
-print(f"POs without any item: {n_no_items} ({n_no_items / len(ekko):.1%}) -> see scope decision in 2.1")
-print("Distinct supplier names:", lfa1.name1.nunique(), "for", lfa1.lifnr.nunique(), "supplier numbers -> lifnr is the key")
-print("PO date range:", ekko.bedat.min().date(), "to", ekko.bedat.max().date())
-print("Event date range:", events.event_ts.min().date(), "to", events.event_ts.max().date())
+print(f"POs without any item: {n_no_items} ({n_no_items / len(ekko):.1%}) -> scope decision in 2.2 | "
+      f"{lfa1.name1.nunique()} supplier names for {lfa1.lifnr.nunique()} supplier numbers (lifnr is the key) | "
+      f"POs {ekko.bedat.min().date()} – {ekko.bedat.max().date()}, events until {events.event_ts.max().date()}")
 
 # %% [markdown]
 # ### 1.3 Data model
@@ -144,41 +148,20 @@ fig.tight_layout()
 save(fig, "fig02_po_volume")
 
 EDA.update(n_suppliers=len(lfa1), n_pos=len(ekko), n_items=len(ekpo), n_events=len(events),
-           pos_per_month_mean=round(monthly.mean(), 1), pos_per_supplier_median=float(per_sup.median()))
-
-# %% [markdown]
-# ### 1.5 Numerical distributions (items and POs)
-
-# %%
-fig, axes = plt.subplots(1, 4, figsize=(15, 3.6))
-for ax, col, title, xlabel in [
-    (axes[0], "menge", "Quantity per item", "units"),
-    (axes[1], "price", "Price per item", "€ (unit price, assumption)"),
-    (axes[2], "item_value", "Item value", "€ = quantity × price"),
-    (axes[3], "lead_time_days", "Requested lead time", "days from PO creation to delivery date"),
-]:
-    x = ekpo[col]
-    upper = x.quantile(0.99)
-    ax.hist(x.clip(upper=upper), bins=40, color=C_DARK, edgecolor="white", linewidth=0.5)
-    ax.axvline(x.median(), color=C_YELLOW, lw=2)
-    ax.text(x.median(), ax.get_ylim()[1] * 0.92, f" median {x.median():,.0f}", fontsize=9)
-    ax.set_title(title); ax.set_xlabel(xlabel)
-axes[0].set_ylabel("items")
-fig.suptitle("Item values are right-skewed (median ~600 €, long tail); lead times spread evenly up to 60 days", x=0.01, ha="left", fontweight="bold", fontsize=13)
-fig.tight_layout()
-save(fig, "fig03_numeric_distributions")
-
-price_cv = (ekpo.groupby("matnr").price.std() / ekpo.groupby("matnr").price.mean()).dropna()
-print(f"Materials: {ekpo.matnr.nunique():,} distinct for {len(ekpo):,} items -> almost every item has its own material number")
-print("Item value (€):", ekpo.item_value.describe().round(0).to_dict())
-EDA.update(n_materials=int(ekpo.matnr.nunique()), item_value_median=round(ekpo.item_value.median(), 2),
+           pos_per_month_mean=round(monthly.mean(), 1), pos_per_supplier_median=float(per_sup.median()),
+           n_materials=int(ekpo.matnr.nunique()), item_value_median=round(ekpo.item_value.median(), 2),
            lead_time_median=float(ekpo.lead_time_days.median()))
 
 # %% [markdown]
-# ### 1.6 Events and severity
+# ### 1.5 Events and the PO process
 #
 # Severity is only > 1 for the three **problem** event types. Routine events
 # (`GOODS_RECEIPT_ON_TIME`, `INVOICE_MATCHED`, `REMINDER_SENT`) always have severity 1.
+#
+# **Process view.** A PO is created (`bedat`), released and sent to the supplier. Afterwards
+# routine events (reminder, goods receipt, invoice match) and – for some POs – problem events
+# follow, within about 90 days. The model scores a PO at creation, so these events are still ahead:
+# they define the label, never a feature.
 
 # %%
 events = events.merge(ekko[["ebeln", "bedat"]], on="ebeln", how="left")
@@ -210,14 +193,12 @@ fig.tight_layout()
 save(fig, "fig04_events_severity")
 
 ev_per_po = events.groupby("ebeln").size().reindex(ekko.ebeln, fill_value=0)
-print("Events per PO:", ev_per_po.value_counts().sort_index().to_dict())
-print("Problem-event delay (days after PO): median", events.loc[events.is_problem, "days_after_po"].median())
 EDA.update(share_problem_events=round(events.is_problem.mean(), 3),
            problem_event_days_median=float(events.loc[events.is_problem, "days_after_po"].median()),
            share_pos_without_events=round((ev_per_po == 0).mean(), 3))
 
 # %% [markdown]
-# ### 1.7 Text fields
+# ### 1.6 Text fields
 #
 # `header_text` and `item_text` are a mix of German (~70 %) and English (~30 %) and follow
 # templates ("<order type> für <material group> für <purpose>. <optional note>").

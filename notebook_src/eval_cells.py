@@ -2,7 +2,7 @@
 # ### 5.1 Model evaluation
 #
 # Everything in this section is measured on the **test period (Dec 2024 – Mar 2025)**, which was
-# not used for any choice. The alarm list is ranked by expected loss (4.4); the threshold and the
+# not used for any choice. The alarm list is ranked by expected loss (4.6); the threshold and the
 # capacity were fixed on the validation period.
 #
 # - **How good?** PR-AUC and ROC-AUC (ranking quality), precision/recall at the chosen threshold,
@@ -16,14 +16,11 @@ score_el, p_main, p_base = SCORES_TE[MAIN_EL], P_TE[MAIN], P_TE[BASE]
 flag_el = score_el >= THRESHOLDS[MAIN_EL]
 sev_te = test_df.ebeln.map(max_sev).fillna(0).astype(int).values
 
-# per class: confusion matrix and rates at the chosen threshold
-cm = pd.crosstab(pd.Series(np.where(y_te == 1, "risky", "not risky"), name="actual"),
-                 pd.Series(np.where(flag_el, "alarm", "no alarm"), name="model"))
+# per class: share of risky and non-risky POs that get an alarm
 class_rates = pd.DataFrame({
     "POs": [int((y_te == 1).sum()), int((y_te == 0).sum())],
     "flagged": [int((flag_el & (y_te == 1)).sum()), int((flag_el & (y_te == 0)).sum())],
 }, index=["risky", "not risky"]).assign(hit_rate=lambda d: d.flagged / d.POs)
-display(cm)
 display(class_rates.round(3))
 
 by_sev = (pd.DataFrame({"max_severity": sev_te[y_te == 1], "caught": flag_el[y_te == 1], "cost": c_te[y_te == 1]})
@@ -63,6 +60,9 @@ display(ci.round(3))
 #   Groups keep related features together (e.g. all supplier-history features).
 # - **Coefficients** of the L1 logit (standardised inputs): sign and size of each feature's effect;
 #   L1 sets unhelpful features to exactly zero.
+#
+# Suppliers, countries and PO types were already compared one by one in 2.4: only the supplier
+# (`risk_score`, its history) stands out there, and the model confirms this.
 
 # %%
 GROUPS = {"supplier risk_score": ["risk_score"],
@@ -88,7 +88,6 @@ importance = (pd.DataFrame(imp_rows).groupby("group").agg(["mean", "std"])
               .sort_values(("net_value_drop_eur", "mean"), ascending=False))
 importance.columns = ["_".join(c) for c in importance.columns]
 importance.to_csv(RES_DIR / "driver_importance.csv")
-display(importance.round(3))
 
 fig, axes = plt.subplots(1, 2, figsize=(12, 0.45 * len(importance) + 1.4), sharey=True)
 order = importance.index[::-1]
@@ -113,28 +112,14 @@ explain = {n: FEATURES[n][2] if n in FEATURES else ("TF-IDF text component" if n
 coef_table = pd.DataFrame({"coef": coefs, "odds_ratio_per_sd": np.exp(coefs), "meaning": pd.Series(explain)})
 coef_table.to_csv(RES_DIR / "model_coefficients.csv")
 display(coef_table.round(3))
-print(f"{(lr.coef_[0] != 0).sum()} of {lr.coef_.shape[1]} model columns are non-zero")
 
-# words: the top terms of every text component the model kept
-text_pipe = prep.named_transformers_["text"]
-terms = text_pipe.named_steps["tfidfvectorizer"].get_feature_names_out()
-svd = text_pipe.named_steps["truncatedsvd"]
-for name in [n for n in coefs.index if n.startswith("truncatedsvd")]:
-    comp = svd.components_[int(name.removeprefix("truncatedsvd"))]
-    print(f"{name} (coef {coefs[name]:+.3f}): + {', '.join(terms[np.argsort(-comp)[:6]])} | − {', '.join(terms[np.argsort(comp)[:6]])}")
-    j = list(prep.get_feature_names_out()).index(name)
-    n_items = test_df.ebeln.map(feat.set_index("ebeln").n_items).values
-    print(f"   correlation with the number of items (test): {np.corrcoef(prep.transform(test_df)[:, j], n_items)[0, 1]:+.2f}")
-
-# %%
-# the drivers in business terms: risk rate in the training period (n = number of POs)
-def rate_table(col, bins=None):
-    key = pd.qcut(train_df[col], bins, duplicates="drop") if bins else train_df[col]
-    return train_df.groupby(key, observed=True).po_risk_label.agg(risk_rate="mean", n="size").round(3)
-
-for col, bins in [("risk_score", None), ("country", None), ("supplier_group", None), ("po_value", 5)]:
-    print(f"— risk rate by {col}" + (" (quintiles)" if bins else ""))
-    display(rate_table(col, bins).T)
+# what the kept text components measure: mostly the number of items (generic words repeat per item)
+n_items_te = test_df.ebeln.map(feat.set_index("ebeln").n_items).values
+X_names = list(prep.get_feature_names_out())
+text_r = {n: np.corrcoef(prep.transform(test_df)[:, X_names.index(n)], n_items_te)[0, 1]
+          for n in coefs.index if n.startswith("truncatedsvd")}
+print(f"{(lr.coef_[0] != 0).sum()} of {lr.coef_.shape[1]} model columns are non-zero; correlation of the kept text "
+      f"component(s) with the number of items: {', '.join(f'{r:+.2f}' for r in text_r.values())}")
 
 # %% [markdown]
 # ### 5.3 How a procurement team would use it
@@ -192,15 +177,15 @@ display(alarm_list)
 # notes would predict almost perfectly but are treated as leakage (E12); clarifying when they are
 # written is the most valuable open question for the customer.
 #
-# **Use.** A weekly ranked check list with reasons, sized to the team's capacity (4.6), plus a
+# **Use.** A weekly ranked check list with reasons, sized to the team's capacity (4.8), plus a
 # feedback loop: buyers record what they did and what happened, which gives the labels to measure
 # the real avoided share (A9) and to retrain.
 #
 # **Forward Deployed AI Engineer view.** The value came less from the algorithm than from framing:
 # defining a label the business cares about, keeping the evaluation honest (time split, no
 # leakage), translating scores into € under explicit assumptions, and sizing the process to
-# the team. The next steps are with the customer: confirm the assumptions (A1–A14), clarify the
-# notes, and pilot the list with one buyer team.
+# the team. The next steps are with the customer (section 6): confirm the assumptions (A1–A14),
+# clarify the notes, and pilot the list with one buyer team.
 
 # %%
 summary = {
@@ -215,4 +200,3 @@ summary = {
     "top_driver_groups": importance.index[:3].tolist(),
 }
 (RES_DIR / "evaluation_summary.json").write_text(json.dumps(summary, indent=2, default=float))
-print(json.dumps(summary, indent=2, default=float))

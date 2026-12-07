@@ -1,5 +1,5 @@
 feature,corr_group,auc,p_value,decision
-has_risk_note,–,0.9827586206896552,0.0,baseline only
+has_risk_note,–,0.9827586206896552,0.0,reference only (E12)
 risk_score,–,0.6435363248275399,1.5717968783570711e-25,keep
 lead_time_spread,G2,0.588871820550468,3.225212238279957e-10,drop: correlated
 n_items,G2,0.5843497824622694,1.5633377342083621e-09,drop: correlated
