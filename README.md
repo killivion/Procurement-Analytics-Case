@@ -16,6 +16,7 @@ interpretation and next steps.
 | Path | Content |
 |---|---|
 | `po_risk_scoring.ipynb` | The solution notebook (executed, with all outputs) |
+| `po_risk_deck.pptx` | Slide deck for the CFO and CTO (6 slides) |
 | `TASK.md` | The case description as provided |
 | `figures/` | Figures written by the notebook |
 | `results/` | Key numbers written by the notebook (CSV/JSON) |
