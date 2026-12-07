@@ -9,3 +9,7 @@ __pycache__/
 # Private project logbook for the user (never pushed)
 LOGBUCH.md
 LOGBOOK.md
+
+# Private working notes (kept locally, not part of the hand-in)
+CLAUDE.md
+PLAN.md
