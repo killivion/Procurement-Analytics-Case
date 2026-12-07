@@ -15,9 +15,10 @@ SECTIONS = [
     (["label_cells.py", "signal_cells.py"], "label", "### 2.1 Define a Risk Label"),
     (["text_cells.py"], "text", "## Task 3 – NLP on Procurement Texts"),
     (["model_cells.py"], "model", "## Task 4 – Train a Machine Learning Model"),
+    (["eval_cells.py"], "eval", "## Task 5 – Evaluation & Business Interpretation"),
 ]
 # tasks whose placeholder code cell ("# TODO ...") is replaced by generated cells
-REPLACE_TODO = ["## Task 2", "## Task 3", "## Task 4"]
+REPLACE_TODO = ["## Task 2", "## Task 3", "## Task 4", "## Task 5"]
 
 
 def parse_cells(path: Path, tag: str) -> list[dict]:

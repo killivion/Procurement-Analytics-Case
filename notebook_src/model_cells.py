@@ -204,16 +204,21 @@ display(cv_results.round(3))
 #
 # ### 4.4 Business value and alarm threshold (decisions E7, E14)
 #
-# **All values below are assumptions** (PLAN.md §10, A1–A13). The cost of a risky PO is computed
+# **All values below are assumptions** (PLAN.md §10, A1–A14). The cost of a risky PO is computed
 # from its *outcome* events – for evaluation only, never as a feature:
 #
-# cost = handling hours[max severity] × hourly rate + min(Σ over problem types: value share × severity weight, cap) × PO value
+# cost = handling hours[max severity] × hourly rate + downstream damage[max severity]
+#        + min(Σ over problem types: value share × severity weight, cap) × PO value
 #
 # net value = avoidable share × cost of the risky POs that were flagged − number of alarms × cost per alarm
 #
-# The cost per alarm covers the check (0.5 h, A2) **and** the preventive action (1 h, A12, e.g.
-# expediting or a call with the supplier): without the action, the avoided cost would not
-# materialise. Buyers can handle at most 20 % of all POs (capacity, A13).
+# The cost per alarm covers the check (0.5 h, A2) **and** the preventive action (A12: **1 h on
+# average over all alarms** – alarms the check confirms take more, e.g. expediting, a backup
+# supplier or extra incoming inspection; the others take little or none). Without the action,
+# the avoided cost would not materialise. The downstream damage (A14: 0 / 250 / 1,000 € for
+# severity 3 / 4 / 5) covers effects beyond the PO itself (rework, emergency freight, waiting
+# production) that do not scale with the PO value. Buyers can handle at most 20 % of all POs
+# (capacity, A13).
 #
 # The threshold is the score cut-off that maximises net value on the **pooled out-of-fold scores**
 # (Jun–Nov 2024) while staying within the capacity. The test period is used only after this choice.
@@ -235,7 +240,8 @@ BUSINESS_ASSUMPTIONS = {  # all ASSUMPTIONS, see PLAN.md §10
     "severity_weight": {3: 1.0, 4: 1.5, 5: 2.5},                    # A7
     "value_cap": 0.50,                                              # A8
     "avoidable": 0.50, "avoidable_sensitivity": [0.25, 0.50, 0.75], # A9
-    "action_hours": 1.0,                                            # A12 preventive action per alarm
+    "action_hours": 1.0,                                            # A12 preventive action, average over ALL alarms
+    "downstream_eur": {3: 0.0, 4: 250.0, 5: 1000.0},                # A14 downstream damage by max severity
     "capacity_share": 0.20,                                         # A13 max share of POs buyers can review
 }
 BA = BUSINESS_ASSUMPTIONS
@@ -245,7 +251,8 @@ sev = events[events.is_problem & (events.severity >= RISK_THRESHOLD)]
 per_type = sev.groupby(["ebeln", "event_type"]).severity.max().reset_index()
 per_type["share"] = per_type.event_type.map(BA["value_share"]) * per_type.severity.map(BA["severity_weight"])
 value_share = per_type.groupby("ebeln").share.sum().clip(upper=BA["value_cap"])
-handling = per_type.groupby("ebeln").severity.max().map(BA["handling_hours"]) * BA["hourly_rate_eur"]
+max_sev = per_type.groupby("ebeln").severity.max()
+handling = max_sev.map(BA["handling_hours"]) * BA["hourly_rate_eur"] + max_sev.map(BA["downstream_eur"])
 po_cost = (handling + value_share * data.set_index("ebeln").po_value.reindex(value_share.index)).rename("cost")
 data["cost"] = data.ebeln.map(po_cost).fillna(0.0)
 assert ((data.cost > 0) == (data.po_risk_label == 1)).all()
@@ -359,7 +366,7 @@ display(test_value.round(3))
 # The dotted line is the assumed capacity (A13, 20 %).
 
 # %%
-SHARES = np.round(np.arange(0.01, 0.505, 0.01), 2)
+SHARES = np.round(np.arange(0.01, 1.005, 0.01), 2)
 
 def value_at_share(y, cost, score, share, avoidable=BA["avoidable"], alarm_cost=ALARM_COST):
     flag = np.zeros(len(score), dtype=bool)
@@ -378,13 +385,12 @@ for period, y, c, scores in [("validation Jun–Nov 2024", y_val, c_val, SCORES_
 capacity_curve = pd.DataFrame(cap_rows)
 capacity_curve.to_csv(RES_DIR / "capacity_curve.csv", index=False)
 
-fig, axes = plt.subplots(1, 2, figsize=(12, 4.6))
+fig, axes = plt.subplots(1, 2, figsize=(13, 4.8))
 for ax, (period, d) in zip(axes, capacity_curve.groupby("period", sort=False)):
-    for name, (label, color) in [*RANKINGS.items(), ("random", ("random selection", C_GREY))]:
+    for name, (label, color) in [*RANKINGS.items(), ("random", ("random selection (100 % = review every PO)", C_GREY))]:
         line = d[d.ranking == name]
-        ax.plot(line.share * 100, line.net_value_eur / 1000, color=color, lw=2, ls="--" if name == "random" else "-")
-        ax.annotate(label, (line.share.iloc[-1] * 100, line.net_value_eur.iloc[-1] / 1000), xytext=(4, 0),
-                    textcoords="offset points", va="center", fontsize=9, color=C_INK2)
+        ax.plot(line.share * 100, line.net_value_eur / 1000, color=color, lw=2, ls="--" if name == "random" else "-",
+                label=label)
     best = d[d.ranking == MAIN_EL].loc[lambda x: x.net_value_eur.idxmax()]
     ax.plot(best.share * 100, best.net_value_eur / 1000, "o", ms=8, color=C_DARK, mec="white", mew=2)
     ax.text(0.02, 0.98, f"● peak (expected-loss ranking): {best.share:.0%} reviewed, {best.net_value_eur / 1000:,.1f} k€",
@@ -392,11 +398,12 @@ for ax, (period, d) in zip(axes, capacity_curve.groupby("period", sort=False)):
     ax.set_ylim(top=d.net_value_eur.max() / 1000 * 1.2)  # headroom for the peak note
     ax.axvline(BA["capacity_share"] * 100, color=C_INK2, ls=":", lw=1)
     ax.axhline(0, color=C_GREY, lw=1)
-    ax.set(title=period, xlabel="POs reviewed (% of all POs, highest-ranked first)", xlim=(0, 70))
+    ax.set(title=period, xlabel="POs reviewed (% of all POs, highest-ranked first)", xlim=(0, 101), xticks=range(0, 101, 20))
 axes[0].set_ylabel("net value (k€)")
-fig.suptitle("The first 10 % of reviews earn most of the value; returns flatten beyond ~20–30 %", x=0.01, ha="left",
+fig.suptitle("Checking the top 20 % of POs earns about as much as checking every PO – at a fifth of the effort", x=0.01, ha="left",
              fontsize=13, fontweight="bold")
-fig.tight_layout()
+fig.tight_layout(rect=(0, 0.08, 1, 1))
+fig.legend(*axes[0].get_legend_handles_labels(), loc="lower center", ncol=4, fontsize=9)
 save(fig, "capacity_curve")
 
 peaks = (capacity_curve.loc[capacity_curve.groupby(["period", "ranking"]).net_value_eur.idxmax()]

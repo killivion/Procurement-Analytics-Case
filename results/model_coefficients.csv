@@ -1,0 +1,6 @@
+,coef,odds_ratio_per_sd,meaning
+risk_score,0.4055268181176683,1.5000925678704085,"Supplier risk attribute 1–5 from master data (origin unknown, E8)"
+truncatedsvd0,0.19518140475053095,1.2155314696737964,TF-IDF text component
+lead_time_mean,0.05616815414038361,1.057775538119048,Average requested lead time in days
+sup_quality_rate_hist,0.011883873846146004,1.0119547676275262,Severe quality issues per earlier PO of the supplier (shrunk)
+sup_bukrs_risk_rate_hist,0.0034879176629522032,1.0034940075260192,Risk history of this supplier with this company code

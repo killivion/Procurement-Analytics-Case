@@ -1,0 +1,32 @@
+{
+  "test_period": "Dec 2024 \u2013 Mar 2025",
+  "test_months": 3.9,
+  "test_pos": 1146,
+  "test_risky": 166,
+  "alarms": 184,
+  "alarm_rate": 0.16055846422338568,
+  "precision": 0.27717391304347827,
+  "recall": 0.3072289156626506,
+  "cost_recall": 0.375346916456365,
+  "net_value_eur": 28672.46525,
+  "net_value_ci95_eur": [
+    17010.37233125,
+    42076.90619999999
+  ],
+  "pr_auc_model": 0.2538474344192476,
+  "pr_auc_risk_score": 0.21461926899773318,
+  "pr_auc_gain_ci95": [
+    0.018471477615254993,
+    0.07144558855332209
+  ],
+  "recall_by_severity": {
+    "3": 0.326,
+    "4": 0.324,
+    "5": 0.265
+  },
+  "top_driver_groups": [
+    "po_value",
+    "supplier risk_score",
+    "PO text (template)"
+  ]
+}

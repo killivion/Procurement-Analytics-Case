@@ -7,8 +7,8 @@
 # **Decision E12:** the notes are *not* model input. A few note phrases predict the label almost
 # perfectly, which is too good to trust without the customer confirming that texts are never
 # edited after problems occur. `po_text` therefore holds only the template parts:
-# header template + all item templates. `po_text_full` (with notes) is kept only for the separate
-# "if the customer confirms" scenario in Task 5.
+# header template + all item templates. `po_text_full` (with notes) is kept only for
+# reference; it never enters a model.
 
 # %%
 SEED = 42

@@ -25,6 +25,11 @@
       0.75
     ],
     "action_hours": 1.0,
+    "downstream_eur": {
+      "3": 0.0,
+      "4": 250.0,
+      "5": 1000.0
+    },
     "capacity_share": 0.2
   },
   "alarm_cost_eur": 67.5,
@@ -32,97 +37,97 @@
   "test_months": 3.9,
   "test_pos": 1146,
   "test_risky": 166,
-  "test_total_risk_cost_eur": 152207.255,
+  "test_total_risk_cost_eur": 218957.255,
   "net_value": [
     {
       "model": "L1 logit C=0.03 | tfidf-10",
       "avoidable": 0.25,
-      "net_value_eur": -1750.7588,
-      "share_of_max": -0.0652
+      "net_value_eur": 2686.7412,
+      "share_of_max": 0.0617
     },
     {
       "model": "L1 logit C=0.03 | tfidf-10",
       "avoidable": 0.5,
-      "net_value_eur": 9390.9825,
-      "share_of_max": 0.1447
+      "net_value_eur": 18265.9825,
+      "share_of_max": 0.1859
     },
     {
       "model": "L1 logit C=0.03 | tfidf-10",
       "avoidable": 0.75,
-      "net_value_eur": 20532.7237,
-      "share_of_max": 0.1994
+      "net_value_eur": 33845.2238,
+      "share_of_max": 0.2212
     },
     {
       "model": "L1 logit C=0.03 | tfidf-10 | ranked by expected loss",
       "avoidable": 0.25,
-      "net_value_eur": 3182.9842,
-      "share_of_max": 0.1186
+      "net_value_eur": 8126.2326,
+      "share_of_max": 0.1867
     },
     {
       "model": "L1 logit C=0.03 | tfidf-10 | ranked by expected loss",
       "avoidable": 0.5,
-      "net_value_eur": 18448.4684,
-      "share_of_max": 0.2843
+      "net_value_eur": 28672.4652,
+      "share_of_max": 0.2918
     },
     {
       "model": "L1 logit C=0.03 | tfidf-10 | ranked by expected loss",
       "avoidable": 0.75,
-      "net_value_eur": 33713.9526,
-      "share_of_max": 0.3275
+      "net_value_eur": 49218.6979,
+      "share_of_max": 0.3217
     },
     {
       "model": "baseline: risk_score",
       "avoidable": 0.25,
-      "net_value_eur": -775.1378,
-      "share_of_max": -0.0289
+      "net_value_eur": 1099.8622,
+      "share_of_max": 0.0253
     },
     {
       "model": "baseline: risk_score",
       "avoidable": 0.5,
-      "net_value_eur": 3782.2244,
-      "share_of_max": 0.0583
+      "net_value_eur": 7532.2244,
+      "share_of_max": 0.0766
     },
     {
       "model": "baseline: risk_score",
       "avoidable": 0.75,
-      "net_value_eur": 8339.5866,
-      "share_of_max": 0.081
+      "net_value_eur": 13964.5866,
+      "share_of_max": 0.0913
     },
     {
       "model": "benchmark: review all POs (ignores capacity)",
       "avoidable": 0.25,
-      "net_value_eur": -39303.1862,
-      "share_of_max": -1.464
+      "net_value_eur": -22615.6862,
+      "share_of_max": -0.5195
     },
     {
       "model": "benchmark: random 20% of POs",
       "avoidable": 0.25,
-      "net_value_eur": -7860.6372,
-      "share_of_max": -0.2928
+      "net_value_eur": -4523.1372,
+      "share_of_max": -0.1039
     },
     {
       "model": "benchmark: review all POs (ignores capacity)",
       "avoidable": 0.5,
-      "net_value_eur": -1251.3725,
-      "share_of_max": -0.0193
+      "net_value_eur": 32123.6275,
+      "share_of_max": 0.3269
     },
     {
       "model": "benchmark: random 20% of POs",
       "avoidable": 0.5,
-      "net_value_eur": -250.2745,
-      "share_of_max": -0.0039
+      "net_value_eur": 6424.7255,
+      "share_of_max": 0.0654
     },
     {
       "model": "benchmark: review all POs (ignores capacity)",
       "avoidable": 0.75,
-      "net_value_eur": 36800.4413,
-      "share_of_max": 0.3575
+      "net_value_eur": 86862.9412,
+      "share_of_max": 0.5677
     },
     {
       "model": "benchmark: random 20% of POs",
       "avoidable": 0.75,
-      "net_value_eur": 7360.0882,
-      "share_of_max": 0.0715
+      "net_value_eur": 17372.5882,
+      "share_of_max": 0.1135
     }
   ]
 }
