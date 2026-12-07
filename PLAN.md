@@ -97,7 +97,7 @@ Status-Werte: ✅ entschieden, 🔶 Vorschlag (bestätigen), ❓ offen.
 | P0 | Setup: Daten-Loader (Supabase + CSV-Fallback), Repo-Struktur, CLAUDE.md | `data/` lokal, nicht committet | ✅ |
 | P1 | EDA vollständig, Label-Entscheidung E1 festziehen | EDA-Abschnitt im Notebook, Grafiken in `figures/` | ✅ 06.12. |
 | P2 | **Story-Entwurf der Folien** – verschoben: nach P5 und nach Rückmeldung des Kunden zu E12 | `presentation/storyline.md` | 0,1 T |
-| P3 | PO-Datensatz und Features (Positions-Aggregate, Lead Time, Lieferanten-Historie zeitkorrekt, Embeddings) | Feature-Tabelle, Leakage-Check | 0,4 T |
+| P3 | PO-Datensatz und Features (Positions-Aggregate, Lead Time, Lieferanten-Historie zeitkorrekt, Embeddings) | Feature-Tabelle, Leakage-Check | ⏳ Kandidaten, Screening, Vorauswahl ✅ 07.12. (Notebook 2.5/2.6); offen: Template-Embeddings |
 | P4 | Modelle, Evaluation, Ablation (mit/ohne Text), Feature-Wichtigkeit | Metriken-Tabelle, Grafiken | 0,4 T |
 | P5 | Business Case: historische Kosten riskanter POs, Einsparung bei Frühwarnung, Hotspots (Lieferanten/Materialien/Regionen), Grenzen | €-Rechnung mit Formel und Annahmen | 0,3 T |
 | P6 | Folien im Master bauen, Vorschau als PNG, Speaker Notes, Probelauf ~10 min | `presentation/*.pptx` | 0,5 T |
