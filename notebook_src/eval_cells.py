@@ -62,7 +62,8 @@ display(ci.round(3))
 #   L1 sets unhelpful features to exactly zero.
 #
 # Suppliers, countries and PO types were already compared one by one in 2.4: only the supplier
-# (`risk_score`, its history) stands out there, and the model confirms this.
+# (`risk_score`, its history) stands out there; the model keeps `risk_score` and adds almost
+# nothing from the supplier's own history.
 
 # %%
 GROUPS = {"supplier risk_score": ["risk_score"],
@@ -184,7 +185,7 @@ display(alarm_list)
 # **Forward Deployed AI Engineer view.** The value came less from the algorithm than from framing:
 # defining a label the business cares about, keeping the evaluation honest (time split, no
 # leakage), translating scores into € under explicit assumptions, and sizing the process to
-# the team. The next steps are with the customer (section 6): confirm the assumptions (A1–A14),
+# the team. The next steps are with the customer (section 6): confirm the assumptions (A1–A14; how the € result changes with them: 7.3),
 # clarify the notes, and pilot the list with one buyer team.
 
 # %%
@@ -199,4 +200,4 @@ summary = {
     "recall_by_severity": by_sev.recall.round(3).to_dict(),
     "top_driver_groups": importance.index[:3].tolist(),
 }
-(RES_DIR / "evaluation_summary.json").write_text(json.dumps(summary, indent=2, default=float))
+_ = (RES_DIR / "evaluation_summary.json").write_text(json.dumps(summary, indent=2, default=float))

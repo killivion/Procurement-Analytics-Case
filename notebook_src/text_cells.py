@@ -92,7 +92,7 @@ EDA.update(n_risk_note_phrases=len(RISK_NOTES), risky_share_with_note_train=roun
 
 
 import json
-(RES_DIR / "eda_summary.json").write_text(json.dumps(EDA, indent=2, default=float))  # key numbers of Tasks 1–3
+_ = (RES_DIR / "eda_summary.json").write_text(json.dumps(EDA, indent=2, default=float))  # key numbers of Tasks 1–3
 
 # %% [markdown]
 # **Reading.** Single words carry little signal: the few frequent words with a clearly higher
@@ -142,7 +142,7 @@ print(f"{len(texts):,} POs; {texts.po_text.nunique():,} distinct po_text values;
 display(texts[["po_text"]].head(3).style.set_properties(**{"text-align": "left"}))
 
 # %% [markdown]
-# ### 3.3 Text representation: sentence embeddings (decision E5)
+# ### 3.3 Text representation: sentence embeddings vs. TF-IDF (decision E5)
 #
 # The templates are short sentences in two languages, so we use a small **multilingual** sentence
 # encoder (`paraphrase-multilingual-MiniLM-L12-v2`, 384 dimensions): a German template and its
@@ -157,7 +157,10 @@ display(texts[["po_text"]].head(3).style.set_properties(**{"text-align": "left"}
 # reduced to a few components inside each fold). Both variants compete in the cross-validation.
 
 # %%
+import transformers
 from sentence_transformers import SentenceTransformer
+
+transformers.utils.logging.disable_progress_bar()  # no "Loading weights" bar in the output
 
 EMB_MODEL = "paraphrase-multilingual-MiniLM-L12-v2"
 encoder = SentenceTransformer(EMB_MODEL, device="cpu")

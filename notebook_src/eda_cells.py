@@ -1,9 +1,8 @@
 # %% [markdown]
 # ### 1.1 Analysis setup
 #
-# Shared plotting style (colours from the cavalis slide master), output folders and the
-# **time split** used everywhere: every analysis that informs a modelling choice uses only the
-# training period (`bedat` before 2024-12-01); Dec 2024 – Mar 2025 is held out for the final test.
+# Shared plotting style (colours from the cavalis slide master), output folders and the time split
+# (explained in 2.0): training period = `bedat` before 2024-12-01, test = Dec 2024 – Mar 2025.
 
 # %%
 import re

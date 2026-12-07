@@ -60,7 +60,7 @@ print(f"train {len(train_df):,} POs ({train_df.po_risk_label.mean():.1%} risky),
 # set the alarm threshold (4.6).
 #
 # **Label maturity.** A PO's label is only complete once its problem events have arrived – up to
-# ~90 days after creation. Training right up to the validation start uses outcomes not yet known
+# 75 days after creation (the latest problem event, 1.5). Training right up to the validation start uses outcomes not yet known
 # at that time. Check below: a simple structured-only logit, with and without dropping these
 # immature POs from each training fold (`gap_days`). The difference is negligible, so no gap is
 # used (`GAP_DAYS = 0`).
@@ -188,10 +188,11 @@ display(cv_results[show].round(3))
 #   so its origin must be confirmed with the customer.
 # - Sentence embeddings do not beat TF-IDF: the templates are short and repetitive, so the
 #   multilingual encoder brings no advantage here.
-#
+
+# %% [markdown]
 # ### 4.6 Business value and alarm threshold (decisions E7, E14)
 #
-# **All values below are assumptions** (PLAN.md §10, A1–A14). The cost of a risky PO is computed
+# **All values below are assumptions** (A1–A14, listed in the code cell below; A10 = no line stoppage counted, A11 = PO value = Σ quantity × unit price). The cost of a risky PO is computed
 # from its *outcome* events – for evaluation only, never as a feature:
 #
 # cost = handling hours[max severity] × hourly rate + downstream damage[max severity]
@@ -218,7 +219,7 @@ display(cv_results[show].round(3))
 # %%
 from sklearn.linear_model import LinearRegression
 
-BUSINESS_ASSUMPTIONS = {  # all ASSUMPTIONS, see PLAN.md §10
+BUSINESS_ASSUMPTIONS = {  # all ASSUMPTIONS (A1–A14)
     "hourly_rate_eur": 45.0,                                        # A1
     "review_hours": 0.5,                                            # A2 (check of one alarm)
     "handling_hours": {3: 4, 4: 6, 5: 10},                          # A3
@@ -300,7 +301,9 @@ print(f"average cost of a risky PO (train): {train_df.loc[train_df.po_risk_label
 #
 # The main model and the baseline are refitted on the whole training period and scored once on
 # the test period with the thresholds fixed above. Net value is shown for 25 / 50 / 75 % avoidable
-# cost (A9).
+# cost (A9). `threshold` is a probability for the probability rankings and a € expected loss for the
+# expected-loss ranking. `risk_score` takes only a few distinct values, so its fixed threshold
+# flags fewer POs on the test period than on validation – part of its € gap comes from that.
 
 # %%
 FINAL, P_TE = {}, {}
@@ -348,7 +351,7 @@ display(test_value.round(3))
 # %% [markdown]
 # ### 4.8 How much review is useful? Net value vs. review capacity
 #
-# Each curve flags the top x % of POs by a ranking and shows the net value (A1–A12, 50 % avoidable).
+# Each curve flags the top x % of POs by a ranking and shows the net value (A1–A14, 50 % avoidable).
 # Read it on the validation period (where decisions are made); the test period confirms it.
 # The dotted line is the assumed capacity (A13, 20 %).
 
@@ -396,3 +399,10 @@ save(fig, "capacity_curve")
 peaks = (capacity_curve.loc[capacity_curve.groupby(["period", "ranking"]).net_value_eur.idxmax()]
          .pivot(index="ranking", columns="period", values=["share", "net_value_eur"]))
 display(peaks.round(2))
+
+# %% [markdown]
+# **Reading.** Within the capacity (20 %), ranking by expected loss earns clearly the most, on
+# validation and on test. Without a capacity limit, net value would keep rising up to 40–75 %
+# reviewed, and even reviewing every PO would pay: under these assumptions an alarm (67.50 €) is
+# cheap compared with the cost it can avoid. That conclusion depends on the avoidable share and
+# the hours per alarm (A9, A12) – see the sensitivity grid in the appendix (7.3).

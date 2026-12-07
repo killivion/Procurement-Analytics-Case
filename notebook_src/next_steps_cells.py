@@ -15,8 +15,8 @@
 #   lead time can still change), and re-score open POs as reminders, confirmations and partial
 #   deliveries arrive – a PO that starts quiet can still drift into risk.
 # - **Simplify: `n_items` instead of the PO text.** The text component the model keeps mostly
-#   measures the number of items (5.2). A quick CV check (not shown) with `n_items` instead of the
-#   text separated at least as well – a simpler and more explainable model.
+#   measures the number of items (5.2, r ≈ 0.9). Replacing it by `n_items` would likely separate as
+#   well with a simpler, more explainable model – to be confirmed in the CV.
 # - **One model per problem type** (late delivery, quality, no response): drivers and the right
 #   action differ (expediting vs. incoming inspection). Needs more data per type.
 # - **Value downstream damage with customer data** (line stoppage, emergency freight per line or

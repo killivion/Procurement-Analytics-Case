@@ -4,7 +4,7 @@
 # These choices follow from the business question, not from the data, so they are fixed first.
 #
 # - **When is a PO scored? At creation (`bedat`).** This is the earliest moment at which header,
-#   items and supplier are known, and problems surface only 3–75 days later (1.5) – enough time
+#   items and supplier are known, and problem events follow 3–75 days later (1.5) – enough time
 #   to act: confirm the date, expedite, prepare a backup supplier or an incoming inspection.
 #   The same score could be shown even earlier, *while the buyer drafts the PO*: all inputs are
 #   known then, and the buyer could still switch supplier or allow more lead time. Re-scoring the
@@ -37,7 +37,7 @@
 # - Severity ≥ 3 still leaves ~15 % positives (~650 POs) – enough to train and evaluate a model.
 # - The supplier signal (risk_score 4–5 vs 1–2) is clearly stronger at ≥ 3 than at ≥ 1, i.e. the
 #   label captures something systematic rather than random small incidents (figure below).
-# - ≥ 3 is the natural break in the data: POs that carry a risk note in their text (3.1)
+# - ≥ 3 is the natural break in the data: POs that carry a risk note in their text (a buyer's warning sentence, see 3.1)
 #   have a worst severity of exactly 3–5, all other POs almost only 0–2.
 #
 # The threshold is chosen on the **training period only**; the figure after the next cell shows

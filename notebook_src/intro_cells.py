@@ -14,5 +14,5 @@
 # | 6 | Possible improvements and next steps |
 # | 7 | Appendix – additional checks, not needed to follow the main line |
 #
-# Key numbers are written to `results/`, figures to `figures/`. **All € values rest on labelled
+# **Short version:** see the conclusions in 5.4. Key numbers are written to `results/`, figures to `figures/`. **All € values rest on labelled
 # assumptions** (A1–A14 in 4.6).

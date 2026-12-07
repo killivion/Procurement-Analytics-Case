@@ -40,7 +40,8 @@
 # **Pre-selection rule:** (1) drop features without signal (p ≥ 0.05 or AUC < 0.52); (2) keep one
 # feature per correlated group – the one most self-explanatory to a business reader (`po_value`,
 # `lead_time_mean`, `sup_severe_events_90d`); (3) drop `release_indicator` in any case (approval
-# may be set after creation – a timing leak). `has_risk_note` is not a feature (E12). The final
+# may be set after creation – a timing leak). Related features below the |ρ| 0.7 bar stay
+# separate (e.g. `lead_time_mean` and `lead_time_min`, the history rates per problem type). `has_risk_note` is not a feature (E12). The final
 # selection *within* this set happens inside the cross-validation (L1 regularisation, 4.5).
 
 # %%
