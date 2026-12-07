@@ -26,8 +26,8 @@
 #   difference is unlikely to be chance; it says nothing about how *large* the effect is.
 # - `effect`: risky share at the low vs. high end (quintiles or levels with ≥ 30 POs).
 # - `auc_h1` / `auc_h2`: the same AUC in Jan–Jun vs. Jul–Nov 2024 – a quick stability check.
-# - `corr_group`: features with |Spearman ρ| ≥ 0.7 between each other (categoricals via their
-#   target encoding) form a group; from each group usually one member is enough.
+# - `corr_group`: features linked by a chain of pairs with |Spearman ρ| ≥ 0.7 (categoricals via
+#   their target encoding) form a group; from each group one member is enough.
 
 # %%
 from scipy.cluster.hierarchy import fcluster, linkage
@@ -241,7 +241,7 @@ signals = pd.DataFrame(rows)
 # redundancy: Spearman correlation between the numeric views (categoricals target-encoded)
 enc = pd.DataFrame({c: encoded(c) for c in FEATURES})
 rho = enc.corr(method="spearman").fillna(0)
-Z = linkage(squareform(1 - rho.abs().values, checks=False), "average")
+Z = linkage(squareform(1 - rho.abs().values, checks=False), "single")  # any pair |ρ| ≥ 0.7 links
 cluster = pd.Series(fcluster(Z, t=0.3, criterion="distance"), index=rho.index)
 sizes = cluster.map(cluster.value_counts())
 signals["corr_group"] = signals.feature.map(cluster.where(sizes > 1).rank(method="dense")).map(
@@ -259,6 +259,36 @@ with pd.option_context("display.max_colwidth", 70, "display.width", 250):
     display(signals.style.format({"auc": "{:.3f}", "auc_h1": "{:.3f}", "auc_h2": "{:.3f}", "p_value": "{:.1e}"})
             .background_gradient(subset=["auc"], cmap="Greens", vmin=0.5, vmax=1.0))
     display(pairs.round(2))
+
+# %% [markdown]
+# ### 2.6 Feature pre-selection (decision E13)
+#
+# Rule, applied to the training-period table above:
+# 1. **Drop features without signal:** p ≥ 0.05 or AUC < 0.52.
+# 2. **One feature per correlated group:** keep the member that is most self-explanatory to a
+#    business reader. Value/size group → `po_value` (order value in €); lead-time group →
+#    `lead_time_mean`; recent-problems group → `sup_severe_events_90d`.
+# 3. `release_indicator` is dropped in any case: approval may be set after creation (timing leak).
+#
+# `has_risk_note` is **not** a model feature: it is the keyword-rule baseline. The model gets the
+# text through sentence embeddings and has to learn the risk notes itself. The final selection
+# within this set happens inside the time-series CV.
+
+# %%
+GROUP_PICK = {"po_value", "lead_time_mean", "sup_severe_events_90d"}
+sig = signals.set_index("feature")
+no_signal = sig.index[(sig.p_value >= 0.05) | (sig.auc < 0.52)].tolist()
+grouped = sig.index[sig.corr_group != "–"]
+group_drop = [f for f in grouped if f not in GROUP_PICK and f not in no_signal]
+keep_groups = sig.loc[list(GROUP_PICK), "corr_group"]
+assert keep_groups.is_unique and set(keep_groups) <= set(sig.loc[grouped, "corr_group"])
+SELECTED = [f for f in sig.index if f not in no_signal + group_drop + ["release_indicator", "has_risk_note"]]
+selection = sig.assign(decision=np.select(
+    [sig.index.isin(SELECTED), sig.index == "has_risk_note", sig.index.isin(no_signal), sig.index.isin(group_drop)],
+    ["keep", "baseline only", "drop: no signal", "drop: correlated"], "drop"))[["corr_group", "auc", "p_value", "decision"]]
+selection.reset_index().to_csv(RES_DIR / "feature_selection.csv", index=False)
+display(selection.style.format({"auc": "{:.3f}", "p_value": "{:.1e}"}))
+print(f"Selected {len(SELECTED)} structured features (+ text embeddings):", SELECTED)
 
 # %% [markdown]
 # **Reading the table.** The ranking is univariate: it shows what each feature carries *on its
