@@ -13,7 +13,11 @@ NB = ROOT / "00_getting_started.ipynb"
 SECTIONS = [
     (["eda_cells.py"], "eda", "# TODO: add your own exploration code"),
     (["label_cells.py", "signal_cells.py"], "label", "### 2.1 Define a Risk Label"),
+    (["text_cells.py"], "text", "## Task 3 – NLP on Procurement Texts"),
+    (["model_cells.py"], "model", "## Task 4 – Train a Machine Learning Model"),
 ]
+# tasks whose placeholder code cell ("# TODO ...") is replaced by generated cells
+REPLACE_TODO = ["## Task 2", "## Task 3", "## Task 4"]
 
 
 def parse_cells(path: Path, tag: str) -> list[dict]:
@@ -35,13 +39,12 @@ def parse_cells(path: Path, tag: str) -> list[dict]:
 def main():
     nb = json.loads(NB.read_text(encoding="utf-8"))
     cells = [c for c in nb["cells"] if "generated" not in c.get("metadata", {})]
-    # drop the placeholder code cell of Task 2 (its TODO is replaced by the label cells)
-    for i, c in enumerate(cells):
-        if c["cell_type"] == "markdown" and "## Task 2" in "".join(c["source"]):
-            nxt = cells[i + 1]
-            if nxt["cell_type"] == "code" and "".join(nxt["source"]).strip().startswith("# TODO"):
-                del cells[i + 1]
-            break
+    # drop the placeholder code cells of tasks whose TODO is replaced by generated cells
+    for task in REPLACE_TODO:
+        i = next(i for i, c in enumerate(cells) if c["cell_type"] == "markdown" and task in "".join(c["source"]))
+        nxt = cells[i + 1] if i + 1 < len(cells) else None
+        if nxt and nxt["cell_type"] == "code" and "".join(nxt["source"]).strip().startswith("# TODO"):
+            del cells[i + 1]
     for fnames, tag, anchor in SECTIONS:
         idx = next(i for i, c in enumerate(cells) if anchor in "".join(c["source"]))
         new = [cell for f in fnames for cell in parse_cells(ROOT / "notebook_src" / f, tag)]
