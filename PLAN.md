@@ -118,6 +118,10 @@ Status-Werte: ✅ entschieden, 🔶 Vorschlag (bestätigen), ❓ offen.
 - E12: Hinweis-Sätze ausgeschlossen. Kundenfrage bleibt sinnvoll: Wann werden PO-Texte geschrieben? Falls bei Anlage, ist das Text-Szenario ein Upside.
 - Repo ist **öffentlich**. Vor dem Ablegen der Lösung auf privat stellen.
 
+### 9.1 Verbesserungen / nächste Schritte (für Folie "Next steps")
+
+- **Besseres Text-Modell für DE/EN-Fachbegriffe:** MiniLM findet nur 75 % der DE→EN-Übersetzungen von Vorlagen (Fachbegriffe wie Befestigungselemente/fasteners liegen weit auseinander). Optionen: (a) Texte vor dem Einbetten ins Englische übersetzen (z. B. Opus-MT / DeepL), (b) Encoder auf Kundendaten feinjustieren (supervised, z. B. mit DE/EN-Paaren der Vorlagen oder mit dem Risiko-Label als Ziel), (c) größeres Domänen-/LLM-Embedding. Nutzen erst prüfen, sobald Texte ein echtes Signal tragen (heute: Vorlagen ohne Signal, F11/F13).
+
 ## 10. Business-Case-Annahmen (€-Formel) – die einzige Stelle
 
 Alle Werte sind **Annahmen**, mit Branchenwerten plausibilisiert (Quellen im Logbuch, E14). Das Notebook übernimmt sie 1:1 in **eine** Konfigurations-Zelle (`BUSINESS_ASSUMPTIONS`) und zeigt die Sensitivität.
