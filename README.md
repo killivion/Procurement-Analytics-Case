@@ -17,7 +17,6 @@ interpretation and next steps.
 |---|---|
 | `po_risk_scoring.ipynb` | The solution notebook (executed, with all outputs) |
 | `TASK.md` | The case description as provided |
-| `00_getting_started.ipynb` | The original skeleton notebook as provided |
 | `figures/` | Figures written by the notebook |
 | `results/` | Key numbers written by the notebook (CSV/JSON) |
 | `notebook_src/` | Source of the notebook's analysis cells (`# %%` percent format) |
