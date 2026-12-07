@@ -17,11 +17,14 @@
 #   alarms by expected € loss** adds about as much value again (≈ 18 → 29 k€).
 # - **Per year** (5.4): PO problems cost ≈ 0.7 M€, about 6 % of the ≈ 11 M€ order value (2024).
 #   Scaled from the test months, the check list is worth **≈ 87 k€ net per year** (52–128 k€) for
-#   ≈ 11 checks a week; each € of review effort avoids ≈ 3.3 € of problem cost.
+#   ≈ 11 checks a week; each € of review effort avoids ≈ 3.3 € of problem cost. Of the ≈ 125 k€
+#   avoided, ≈ 96 k€ is direct (handling time, loss on the PO value) and ≈ 28 k€ downstream damage
+#   (rework, emergency freight; A14), minus ≈ 38 k€ review effort.
 #
 # **Drivers.** The supplier (`risk_score`), the size of the PO (value, number of items) and the
-# order template text. Countries, document types and single words add little. Five of 20
-# suppliers lose clearly more of their order value to problems (≈ 8–10 % vs. 6 %, 5.4).
+# order template text. Countries, document types and single words add little. Five of the 20
+# supplier entities (10 company groups, each with a German and an English entity) lose clearly more of
+# their order value to problems (≈ 8–10 % vs. 6 %, 5.4); two of them belong to the Zeta group.
 #
 # **Biggest open lever.** Buyers' free-text risk notes predict almost perfectly but may be written
 # after a problem occurred; they are excluded until the customer confirms when they are written (3.1, 6).

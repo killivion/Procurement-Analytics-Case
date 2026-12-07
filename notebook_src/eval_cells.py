@@ -216,7 +216,8 @@ def hotspot(df, by):
     out["share_of_risk_cost"] = out.risk_cost_eur / out.risk_cost_eur.sum()
     return out.sort_values("risk_cost_pct_of_value", ascending=False).assign(dimension=by)
 
-hot = {"supplier": hotspot(hist, "name1"), "country": hotspot(hist, "country"),
+hist["supplier_group"] = hist.name1.str.split().str[0]  # 10 groups, each a German and an English entity
+hot = {"supplier": hotspot(hist, "name1"), "supplier group": hotspot(hist, "supplier_group"), "country": hotspot(hist, "country"),
        "material class": hotspot(items, "material_class")}
 overall = hist.cost.sum() / hist.po_value.sum()
 pd.concat([h.rename_axis("group").reset_index() for h in hot.values()]).to_csv(RES_DIR / "hotspots.csv", index=False)
@@ -247,8 +248,12 @@ save(fig, "hotspots_suppliers")
 # and material add little, which matches what the model keeps (5.2). For the five suppliers at the
 # top, a supplier conversation (root causes, dates, quality plan) adds value beyond the PO-level
 # check list. Per-supplier rates rest on a few dozen risky POs each, so read them as a ranking,
-# not as exact values. The annual figures assume that 2024 and the test months are typical. The
-# value per year is still an extrapolation of four months.
+# not as exact values. The 20 supplier names are 10 company groups (a German and an English entity
+# each); entities of one group differ, and at group level Zeta is highest. The annual figures assume
+# that 2024 and the test months are typical. The value per year is still an extrapolation of four
+# months. Of the avoided cost per year, about three quarters is direct (handling time, loss on the
+# PO value) and about a quarter downstream damage (A14) – see `avoided_direct_cost_per_year_eur` and
+# `avoided_downstream_cost_per_year_eur` above.
 
 # %% [markdown]
 # ### 5.5 Conclusions
