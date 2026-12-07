@@ -13,7 +13,7 @@
 #   **≈ 29 k€ net value in four months** (95 % interval 17–42 k€), against ≈ 7.5 k€ for the supplier
 #   `risk_score` alone and ≈ 6.4 k€ for a random 20 %. *All € figures rest on labelled assumptions*
 #   (A1–A14 in 4.6; sensitivity in 7.3).
-# - The ranking itself improves only modestly on `risk_score` (PR-AUC – ranking quality on the risky POs – 0.25 vs. 0.21; random ≈ 0.15); **ranking the
+# - The model sharpens the supplier `risk_score` with PO size and history (PR-AUC – ranking quality on the risky POs – 0.25 vs. 0.21; random ≈ 0.14); **ranking the
 #   alarms by expected € loss** adds about as much value again (≈ 18 → 29 k€).
 # - **Per year** (5.4): PO problems cost ≈ 0.7 M€, about 6 % of the ≈ 11 M€ order value (2024).
 #   Scaled from the test months, the check list is worth **≈ 87 k€ net per year** (52–128 k€) for
