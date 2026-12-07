@@ -64,7 +64,7 @@ Status-Werte: ✅ entschieden, 🔶 Vorschlag (bestätigen), ❓ offen.
 | E11 | **Scope: nur POs mit ≥ 1 Position** (4.268 von 5.000). | ✅ 06.12. | 732 POs haben keine Positionen und kein einziges Event: leere bzw. nie ausgeführte Belege. Mit ihnen lernt das Modell die triviale Regel „keine Positionen = sicher“, und alle Metriken wären aufgebläht. In Produktion werden sie nicht gescort. |
 | E12 | **Risiko-Hinweise im PO-Text werden NICHT für die Vorhersage genutzt.** | ✅ 07.12. (geändert) | 20 Hinweis-Sätze erklären 97 % der riskanten POs, jede PO mit Hinweis wurde riskant (`fig12`). Das ist zu stark, um bei Anlage plausibel zu sein; in SAP sind Texte nachträglich änderbar. Leakage-Risiko wiegt schwerer als der Gütegewinn. **Szenario „falls bestätigt“:** Modell + Hinweis-Sätze bzw. Keyword-Regel wird separat berichtet (Güte und €), als Upside nach Kundenbestätigung. |
 | E13 | **Feature-Vorauswahl** (`results/feature_selection.csv`): ohne Signal (p ≥ 0,05 oder AUC < 0,52) raus; je korrelierter Gruppe (Betrag ρ ≥ 0,7) das verständlichste Merkmal (`po_value`, `lead_time_mean`, `sup_severe_events_90d`); `release_indicator` raus (Freigabe evtl. nach Anlage). Bleiben: `risk_score`, `country`, `supplier_group`, `po_value`, `lead_time_mean`, `lead_time_min`, Lieferanten-Historie (Quote gesamt, je Problemtyp, je Buchungskreis, 90 Tage) + Text-Embeddings. `has_risk_note` nur als Baseline. | ✅ 07.12. | Screening nur auf Trainingsdaten (`results/feature_signals.csv`). `bsart` trotz Briefing-Nennung ohne Signal (p = 0,70) – dokumentiert. |
-| E14 | **€-Nutzen mit Severity-Gewichtung** – Formel und alle Annahmen A1–A11 an einer Stelle: **§10**. Netto-Nutzen = vermiedene Kosten erkannter riskanter POs − Prüfkosten aller Warnungen; dazu Anteil am maximal erreichbaren Nutzen und Sensitivität. | ✅ 07.12. (Annahmen) | Konservativ (ohne Produktionsstillstand). Quellen im Logbuch. |
+| E14 | **€-Nutzen mit Severity-Gewichtung** – Formel und alle Annahmen A1–A13 an einer Stelle: **§10**. Netto-Nutzen = vermiedene Kosten erkannter riskanter POs − Prüfkosten aller Warnungen; dazu Anteil am maximal erreichbaren Nutzen und Sensitivität. | ✅ 07.12. (Annahmen) | Konservativ (ohne Produktionsstillstand). Quellen im Logbuch. |
 
 
 ## 6. Erste Datenfakten (Schnell-EDA, 04.12.)
@@ -135,14 +135,15 @@ Bearbeitung  = Stunden[s_max] × Stundensatz
 Wertanteil   = min( Σ_t  Anteil[t] × Gewicht[s_t] × PO-Wert ,  Deckel × PO-Wert )
                t = Problemtyp mit Severity ≥ 3, s_t = höchste Severity dieses Typs,
                s_max = höchste Severity der PO
-Nutzen       = Σ_(erkannt & riskant) Vermeidbar × Kosten(PO)  −  Anzahl Warnungen × Prüfkosten
-Anteil am Maximum = Nutzen / (Σ_(alle riskanten) Vermeidbar × Kosten(PO) − Anzahl riskante × Prüfkosten)
+Nutzen       = Σ_(erkannt & riskant) Vermeidbar × Kosten(PO)  −  Anzahl Warnungen × Kosten je Warnung
+Kosten je Warnung = (Prüfung + Maßnahme) × Stundensatz;  Warnungen ≤ Kapazität × Anzahl POs
+Anteil am Maximum = Nutzen / (Σ_(alle riskanten) Vermeidbar × Kosten(PO) − Anzahl riskante × Kosten je Warnung)
 ```
 
 | # | Annahme | Wert | Begründung / Anker |
 |---|---|---|---|
 | A1 | Stundensatz Einkauf (Vollkosten) | 45 €/h | ≈ 55 T€ Brutto operativer Einkäufer (Kloepfel 2025) × 1,25 Arbeitgeber-Nebenkosten / 1.650 Produktivstunden |
-| A2 | Prüfung einer gewarnten PO | 0,5 h = 22,50 € | Rückfrage beim Lieferanten, Termin bestätigen |
+| A2 | Prüfung einer gewarnten PO | 1 h = 45 € (geändert 07.12., vorher 0,5 h) | Rückfrage beim Lieferanten, Termin bestätigen, Dokumentation |
 | A3 | Bearbeitung eines Problems nach Severity 3 / 4 / 5 | 4 / 6 / 10 h | Einkauf + Qualität + Disposition; Severity 5 = Eskalation mit mehreren Abteilungen |
 | A4 | Wertanteil Verspätung (`LATE_DELIVERY`) | 10 % des PO-Werts | Vertragsstrafen 1–2 %/Woche (Deckel 10–15 %), Expressaufschläge 25–60 % der Fracht |
 | A5 | Wertanteil Qualität (`QUALITY_ISSUE`) | 15 % | Prüfung, Nacharbeit, Ersatzlieferung; Cost of Poor Quality 15–20 % vom Umsatz |
@@ -152,3 +153,5 @@ Anteil am Maximum = Nutzen / (Σ_(alle riskanten) Vermeidbar × Kosten(PO) − A
 | A9 | Vermeidbar durch Frühwarnung | 50 % (Sensitivität 25 / 50 / 75 %) | Zeit für Alternativlieferant, Safety Stock, frühes Expediting |
 | A10 | Nicht eingerechnet | Produktionsstillstand, Umsatzverlust | Konservativ; Disruption-Studien nennen 0,7–5 Mio. $ je *großer* Störung, nicht je PO |
 | A11 | PO-Wert | Σ `menge × price` | E9, `price` = Stückpreis |
+| A12 | Vorbeugende Maßnahme je Warnung | 2 h = 90 € (neu 07.12.) | Expediting, Abstimmung mit Lieferant, ggf. Safety Stock anstoßen; ohne Maßnahme kein vermiedener Schaden. Mit A2: 135 € je Warnung |
+| A13 | Kapazität Einkauf | höchstens 20 % der POs gewarnt (neu 07.12.) | Einkäufer können nicht jede PO prüfen; Schwelle wird unter dieser Grenze €-optimal gewählt |

@@ -204,29 +204,35 @@ display(cv_results.round(3))
 #
 # ### 4.4 Business value and alarm threshold (decisions E7, E14)
 #
-# **All values below are assumptions** (PLAN.md §10, A1–A11). The cost of a risky PO is computed
+# **All values below are assumptions** (PLAN.md §10, A1–A13). The cost of a risky PO is computed
 # from its *outcome* events – for evaluation only, never as a feature:
 #
 # cost = handling hours[max severity] × hourly rate + min(Σ over problem types: value share × severity weight, cap) × PO value
 #
-# net value = avoidable share × cost of the risky POs that were flagged − number of alarms × review cost
+# net value = avoidable share × cost of the risky POs that were flagged − number of alarms × cost per alarm
+#
+# The cost per alarm covers the check (1 h, A2) **and** the preventive action (2 h, A12, e.g.
+# expediting or a call with the supplier): without the action, the avoided cost would not
+# materialise. Buyers can handle at most 20 % of all POs (capacity, A13).
 #
 # The threshold is the score cut-off that maximises net value on the **pooled out-of-fold scores**
-# (Jun–Nov 2024). The test period is used only after this choice.
+# (Jun–Nov 2024) while staying within the capacity. The test period is used only after this choice.
 
 # %%
 BUSINESS_ASSUMPTIONS = {  # all ASSUMPTIONS, see PLAN.md §10
     "hourly_rate_eur": 45.0,                                        # A1
-    "review_hours": 0.5,                                            # A2
+    "review_hours": 1.0,                                            # A2 (check of one alarm)
     "handling_hours": {3: 4, 4: 6, 5: 10},                          # A3
     "value_share": {"LATE_DELIVERY": 0.10, "QUALITY_ISSUE": 0.15,   # A4, A5
                     "VENDOR_NOT_RESPONDING": 0.05},                 # A6
     "severity_weight": {3: 1.0, 4: 1.5, 5: 2.5},                    # A7
     "value_cap": 0.50,                                              # A8
     "avoidable": 0.50, "avoidable_sensitivity": [0.25, 0.50, 0.75], # A9
+    "action_hours": 2.0,                                            # A12 preventive action per alarm
+    "capacity_share": 0.20,                                         # A13 max share of POs buyers can review
 }
 BA = BUSINESS_ASSUMPTIONS
-REVIEW_COST = BA["review_hours"] * BA["hourly_rate_eur"]
+ALARM_COST = (BA["review_hours"] + BA["action_hours"]) * BA["hourly_rate_eur"]  # per flagged PO
 
 sev = events[events.is_problem & (events.severity >= RISK_THRESHOLD)]
 per_type = sev.groupby(["ebeln", "event_type"]).severity.max().reset_index()
@@ -240,14 +246,15 @@ train_df["cost"] = train_df.ebeln.map(po_cost).fillna(0.0).values
 test_df = data[~data.is_train].reset_index(drop=True)
 
 def net_value(y, cost, flag, avoidable=BA["avoidable"]):
-    return avoidable * cost[flag & (y == 1)].sum() - flag.sum() * REVIEW_COST
+    return avoidable * cost[flag & (y == 1)].sum() - flag.sum() * ALARM_COST
 
 def max_value(y, cost, avoidable=BA["avoidable"]):
-    return avoidable * cost[y == 1].sum() - (y == 1).sum() * REVIEW_COST
+    return avoidable * cost[y == 1].sum() - (y == 1).sum() * ALARM_COST
 
-def best_threshold(y, cost, p):
-    """Score cut-off that maximises net value (searched over score quantiles)."""
+def best_threshold(y, cost, p, max_share=BA["capacity_share"]):
+    """Score cut-off that maximises net value, flagging at most `max_share` of POs (capacity, A13)."""
     grid = np.unique(np.quantile(p, np.linspace(0, 1, 401)))
+    grid = grid[[(p >= t).mean() <= max_share for t in grid]]
     values = [net_value(y, cost, p >= t) for t in grid]
     return grid[int(np.argmax(values))], grid, np.array(values)
 
@@ -264,7 +271,7 @@ for name in [MAIN, BASE]:
           f"net value {net_value(y_val, c_val, flag):,.0f} € "
           f"({net_value(y_val, c_val, flag) / max_value(y_val, c_val):.0%} of max) on Jun–Nov 2024")
 print(f"average cost of a risky PO (train): {train_df.loc[train_df.po_risk_label == 1, 'cost'].mean():,.0f} €, "
-      f"review cost per alarm: {REVIEW_COST:.2f} €")
+      f"cost per alarm (check + action): {ALARM_COST:.2f} €; capacity: at most {BA['capacity_share']:.0%} of POs flagged")
 
 # %% [markdown]
 # ### 4.5 Final model and one-time test (Dec 2024 – Mar 2025)
@@ -293,14 +300,17 @@ for name in [MAIN, BASE]:
         value_rows.append({"model": name, "avoidable": a, "net_value_eur": v, "share_of_max": v / max_value(y_te, c_te, a)})
 for a in BA["avoidable_sensitivity"]:  # benchmark: review every PO, no model
     v = net_value(y_te, c_te, np.ones_like(y_te, dtype=bool), a)
-    value_rows.append({"model": "benchmark: review all POs", "avoidable": a, "net_value_eur": v,
+    value_rows.append({"model": "benchmark: review all POs (ignores capacity)", "avoidable": a, "net_value_eur": v,
                        "share_of_max": v / max_value(y_te, c_te, a)})
+    v = BA["capacity_share"] * (a * c_te[y_te == 1].sum() - len(y_te) * ALARM_COST)  # expected value of a random pick
+    value_rows.append({"model": f"benchmark: random {BA['capacity_share']:.0%} of POs", "avoidable": a,
+                       "net_value_eur": v, "share_of_max": v / max_value(y_te, c_te, a)})
 test_metrics = pd.DataFrame(metric_rows)
 test_value = pd.DataFrame(value_rows)
 test_metrics.to_csv(RES_DIR / "model_metrics.csv", index=False)
 months = (test_df.bedat.max() - test_df.bedat.min()).days / 30.4
 business_value = {
-    "assumptions": BA, "review_cost_eur": REVIEW_COST, "main_model": MAIN, "test_months": round(months, 1),
+    "assumptions": BA, "alarm_cost_eur": ALARM_COST, "main_model": MAIN, "test_months": round(months, 1),
     "test_pos": len(test_df), "test_risky": int(y_te.sum()), "test_total_risk_cost_eur": float(c_te.sum()),
     "net_value": test_value.round(4).to_dict(orient="records"),
 }
