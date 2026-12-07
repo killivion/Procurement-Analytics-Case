@@ -1,0 +1,20 @@
+{
+  "basis_year": 2024,
+  "pos_per_year": 3434,
+  "order_value_per_year_eur": 11147777.25,
+  "risk_cost_per_year_eur": 713085.673,
+  "risk_cost_share_of_order_value": 0.06396662375003949,
+  "annualisation_factor": 3.0399999999999996,
+  "net_value_per_year_eur": 87164.29435999999,
+  "net_value_per_year_ci95_eur": [
+    51711.531887,
+    127913.79484799995
+  ],
+  "net_value_per_year_risk_score_eur": 22897.9621,
+  "net_value_per_year_random_eur": 19531.16552,
+  "alarms_per_year": 559.3599999999999,
+  "alarms_per_week": 10.756923076923078,
+  "review_cost_per_year_eur": 37756.799999999996,
+  "avoided_cost_per_year_eur": 124921.09435999999,
+  "return_per_euro_review": 3.308572081320451
+}

@@ -15,9 +15,13 @@
 #   (A1–A14 in 4.6; sensitivity in 7.3).
 # - The ranking itself improves only modestly on `risk_score` (PR-AUC – ranking quality on the risky POs – 0.25 vs. 0.21; random ≈ 0.15); **ranking the
 #   alarms by expected € loss** adds about as much value again (≈ 18 → 29 k€).
+# - **Per year** (5.4): PO problems cost ≈ 0.7 M€, about 6 % of the ≈ 11 M€ order value (2024).
+#   Scaled from the test months, the check list is worth **≈ 87 k€ net per year** (52–128 k€) for
+#   ≈ 11 checks a week; each € of review effort avoids ≈ 3.3 € of problem cost.
 #
 # **Drivers.** The supplier (`risk_score`), the size of the PO (value, number of items) and the
-# order template text. Countries, document types and single words add little.
+# order template text. Countries, document types and single words add little. Five of 20
+# suppliers lose clearly more of their order value to problems (≈ 8–10 % vs. 6 %, 5.4).
 #
 # **Biggest open lever.** Buyers' free-text risk notes predict almost perfectly but may be written
 # after a problem occurred; they are excluded until the customer confirms when they are written (3.1, 6).
@@ -34,9 +38,9 @@
 # | 2 | Framing decisions, risk label, PO-level dataset `df_po`, first look at useful features |
 # | 3 | NLP: what the texts contain, `po_text`, text representation |
 # | 4 | Machine learning: feature screening, CV, baselines vs. models, € threshold, one-time test |
-# | 5 | Evaluation and business interpretation |
+# | 5 | Evaluation and business interpretation, annual impact and supplier hotspots |
 # | 6 | Possible improvements and next steps |
 # | 7 | Appendix – additional checks and an index of all decisions (E1–E14), not needed to follow the main line |
 #
-# **Short version:** Executive Summary above; full conclusions in 5.4. Key numbers are written to `results/`, figures to `figures/`. **All € values rest on labelled
+# **Short version:** Executive Summary above; full conclusions in 5.5. Key numbers are written to `results/`, figures to `figures/`. **All € values rest on labelled
 # assumptions** (A1–A14 in 4.6).

@@ -295,7 +295,7 @@ validation Jun–Nov 2024,L1 logit C=0.03 | tfidf-10 | ranked by expected loss,0
 validation Jun–Nov 2024,L1 logit C=0.03 | tfidf-10,0.74,60722.59237500001
 validation Jun–Nov 2024,baseline: risk_score,0.74,52486.8965
 validation Jun–Nov 2024,random,0.74,38794.322215
-validation Jun–Nov 2024,L1 logit C=0.03 | tfidf-10 | ranked by expected loss,0.75,63954.151125000004
+validation Jun–Nov 2024,L1 logit C=0.03 | tfidf-10 | ranked by expected loss,0.75,64045.69112500001
 validation Jun–Nov 2024,L1 logit C=0.03 | tfidf-10,0.75,60959.184875000035
 validation Jun–Nov 2024,baseline: risk_score,0.75,52657.057375000004
 validation Jun–Nov 2024,random,0.75,39318.5698125
@@ -516,7 +516,7 @@ test Dec 2024–Mar 2025,L1 logit C=0.03 | tfidf-10,0.29,30640.5685
 test Dec 2024–Mar 2025,baseline: risk_score,0.29,22865.206374999994
 test Dec 2024–Mar 2025,random,0.29,9315.851975
 test Dec 2024–Mar 2025,L1 logit C=0.03 | tfidf-10 | ranked by expected loss,0.3,37970.476375
-test Dec 2024–Mar 2025,L1 logit C=0.03 | tfidf-10,0.3,31500.050750000002
+test Dec 2024–Mar 2025,L1 logit C=0.03 | tfidf-10,0.3,31295.54374999999
 test Dec 2024–Mar 2025,baseline: risk_score,0.3,22855.313624999995
 test Dec 2024–Mar 2025,random,0.3,9637.08825
 test Dec 2024–Mar 2025,L1 logit C=0.03 | tfidf-10 | ranked by expected loss,0.31,37227.976375

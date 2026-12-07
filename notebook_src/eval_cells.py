@@ -159,7 +159,91 @@ print(f"first test week: {week.sum()} new POs, {flag_el[week.values].sum()} alar
 display(alarm_list)
 
 # %% [markdown]
-# ### 5.4 Conclusions
+# ### 5.4 Annual impact and where to look first
+#
+# Management thinks per year and per supplier. Two views, both resting on the cost assumptions
+# A1–A14 (4.6):
+#
+# - **Per year.** What PO problems cost in the last full calendar year (2024, observed events
+#   valued with A1–A14), and the model's net value from the four test months scaled to twelve.
+#   The scaling assumes the test months are typical; seasonality is not checked.
+# - **Hotspots.** Realised risk cost as a share of order value, per supplier, country and material
+#   class, over the full history (Jan 2024 – Mar 2025). This is description, not a model choice. Material numbers
+#   are almost all unique (one item each), so the material *class* (the prefix of `matnr`) is
+#   the only material level with enough POs.
+
+# %%
+annual = 12 / months
+year = data[data.bedat.dt.year == 2024]
+val = test_value[test_value.avoidable == BA["avoidable"]].set_index("model").net_value_eur
+gross_te = BA["avoidable"] * c_te[flag_el & (y_te == 1)].sum()  # avoided cost before review effort
+annual_impact = {
+    "basis_year": 2024, "pos_per_year": len(year), "order_value_per_year_eur": float(year.po_value.sum()),
+    "risk_cost_per_year_eur": float(year.cost.sum()), "risk_cost_share_of_order_value": float(year.cost.sum() / year.po_value.sum()),
+    "annualisation_factor": annual,
+    "net_value_per_year_eur": float(val[MAIN_EL] * annual),
+    "net_value_per_year_ci95_eur": [float(ci.loc["net_value_eur", q] * annual) for q in ["low_2.5%", "high_97.5%"]],
+    "net_value_per_year_risk_score_eur": float(val[BASE] * annual),
+    "net_value_per_year_random_eur": float(val[f"benchmark: random {BA['capacity_share']:.0%} of POs"] * annual),
+    "alarms_per_year": float(flag_el.sum() * annual), "alarms_per_week": float(flag_el.sum() / (months * 52 / 12)),
+    "review_cost_per_year_eur": float(flag_el.sum() * ALARM_COST * annual),
+    "avoided_cost_per_year_eur": float(gross_te * annual),
+    "return_per_euro_review": float(gross_te / (flag_el.sum() * ALARM_COST)),
+}
+display(pd.Series(annual_impact).to_frame("value"))
+_ = (RES_DIR / "annual_impact.json").write_text(json.dumps(annual_impact, indent=2, default=float))
+
+# hotspots: realised risk cost / order value over the full history
+hist = data[["ebeln", "po_value", "cost", "po_risk_label", "country"]].merge(
+    ekko[["ebeln", "lifnr"]], on="ebeln").merge(lfa1[["lifnr", "name1"]], on="lifnr")
+items = ekpo[ekpo.ebeln.isin(hist.ebeln)].assign(material_class=lambda d: d.matnr.str.split("-").str[0])
+items["value_share"] = items.item_value / items.groupby("ebeln").item_value.transform("sum")
+items = items.merge(hist[["ebeln", "cost", "po_risk_label"]], on="ebeln")
+items["cost"] *= items.value_share  # PO cost split over its items by value
+items["po_value"] = items.item_value
+
+def hotspot(df, by):
+    out = df.groupby(by).agg(order_value_eur=("po_value", "sum"), risk_cost_eur=("cost", "sum"))
+    out["risk_cost_pct_of_value"] = out.risk_cost_eur / out.order_value_eur
+    out["share_of_risk_cost"] = out.risk_cost_eur / out.risk_cost_eur.sum()
+    return out.sort_values("risk_cost_pct_of_value", ascending=False).assign(dimension=by)
+
+hot = {"supplier": hotspot(hist, "name1"), "country": hotspot(hist, "country"),
+       "material class": hotspot(items, "material_class")}
+overall = hist.cost.sum() / hist.po_value.sum()
+pd.concat([h.rename_axis("group").reset_index() for h in hot.values()]).to_csv(RES_DIR / "hotspots.csv", index=False)
+for name, h in hot.items():
+    print(f"{name}: {len(h)} groups, risk cost {h.risk_cost_pct_of_value.min():.1%} – "
+          f"{h.risk_cost_pct_of_value.max():.1%} of order value (overall {overall:.1%})")
+display(hot["supplier"].head(5).round(3))
+
+# figure: suppliers ranked by risk cost as % of order value
+h = hot["supplier"].iloc[::-1]
+top = h.index.isin(hot["supplier"].index[:5])
+fig, ax = plt.subplots(figsize=(8, 6))
+ax.barh(h.index, h.risk_cost_pct_of_value * 100, color=np.where(top, C_DARK, C_SAGE), height=0.7)
+ax.axvline(overall * 100, color=C_INK2, lw=1, ls="--")
+ax.text(overall * 100, len(h) - 0.2, f" all suppliers {overall:.1%}", color=C_INK2, fontsize=9, va="bottom")
+for i, (v, s) in enumerate(zip(h.risk_cost_pct_of_value, h.share_of_risk_cost)):
+    if top[i]:
+        ax.text(v * 100 + 0.1, i, f"{v:.1%}", va="center", fontsize=9, color=C_INK)
+ax.set_xlabel("risk cost as % of order value (Jan 2024 – Mar 2025, assumption-based)")
+ax.set_title("Five suppliers lose clearly more of their order value to PO problems", loc="left", fontsize=12)
+ax.spines[["top", "right"]].set_visible(False)
+save(fig, "hotspots_suppliers")
+
+# %% [markdown]
+# **Reading.** PO problems cost about 6 % of the order value (assumption-based). The share varies
+# most between suppliers (about 3 % to 10 %), less between countries (about 4 % to 8 %) and hardly
+# between material classes (about 6 % to 7 %). Supplier is the lever for extra attention. Region
+# and material add little, which matches what the model keeps (5.2). For the five suppliers at the
+# top, a supplier conversation (root causes, dates, quality plan) adds value beyond the PO-level
+# check list. Per-supplier rates rest on a few dozen risky POs each, so read them as a ranking,
+# not as exact values. The annual figures assume that 2024 and the test months are typical. The
+# value per year is still an extrapolation of four months.
+
+# %% [markdown]
+# ### 5.5 Conclusions
 #
 # **Performance.** The model ranks risky POs about twice as well as chance (alarm precision vs.
 # base rate) and modestly better than the supplier `risk_score` the customer already has (the
