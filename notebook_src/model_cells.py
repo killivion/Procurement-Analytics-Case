@@ -192,7 +192,7 @@ display(cv_results[show].round(3))
 # %% [markdown]
 # ### 4.6 Business value and alarm threshold (decisions E7, E14)
 #
-# **All values below are assumptions** (A1–A14, listed in the code cell below; A10 = no line stoppage counted, A11 = PO value = Σ quantity × unit price). The cost of a risky PO is computed
+# **All values below are assumptions** (A1–A14, values in the code cell below; A10 = no line stoppage counted, A11 = PO value = Σ quantity × unit price). The cost of a risky PO is computed
 # from its *outcome* events – for evaluation only, never as a feature:
 #
 # cost = handling hours[max severity] × hourly rate + downstream damage[max severity]
@@ -204,8 +204,8 @@ display(cv_results[show].round(3))
 # average over all alarms** – alarms the check confirms take more, e.g. expediting, a backup
 # supplier or extra incoming inspection; the others take little or none). Without the action,
 # the avoided cost would not materialise. The downstream damage (A14: 0 / 250 / 1,000 € for
-# severity 3 / 4 / 5) covers effects beyond the PO itself (rework, emergency freight, waiting
-# production) that do not scale with the PO value. Buyers can handle at most 20 % of all POs
+# severity 3 / 4 / 5) covers effects beyond the PO itself (rework, emergency freight, short
+# production waits; a full line stoppage is not counted, A10) that do not scale with the PO value. Buyers can handle at most 20 % of all POs
 # (capacity, A13).
 #
 # The threshold is the score cut-off that maximises net value on the **pooled out-of-fold scores**

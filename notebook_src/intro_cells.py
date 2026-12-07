@@ -13,7 +13,7 @@
 #   **≈ 29 k€ net value in four months** (95 % interval 17–42 k€), against ≈ 7.5 k€ for the supplier
 #   `risk_score` alone and ≈ 6.4 k€ for a random 20 %. *All € figures rest on labelled assumptions*
 #   (A1–A14 in 4.6; sensitivity in 7.3).
-# - The ranking itself improves only modestly on `risk_score` (PR-AUC 0.25 vs. 0.21); **ranking the
+# - The ranking itself improves only modestly on `risk_score` (PR-AUC – ranking quality on the risky POs – 0.25 vs. 0.21; random ≈ 0.15); **ranking the
 #   alarms by expected € loss** adds about as much value again (≈ 18 → 29 k€).
 #
 # **Drivers.** The supplier (`risk_score`), the size of the PO (value, number of items) and the
@@ -38,5 +38,5 @@
 # | 6 | Possible improvements and next steps |
 # | 7 | Appendix – additional checks and an index of all decisions (E1–E14), not needed to follow the main line |
 #
-# **Short version:** see the conclusions in 5.4. Key numbers are written to `results/`, figures to `figures/`. **All € values rest on labelled
+# **Short version:** Executive Summary above; full conclusions in 5.4. Key numbers are written to `results/`, figures to `figures/`. **All € values rest on labelled
 # assumptions** (A1–A14 in 4.6).

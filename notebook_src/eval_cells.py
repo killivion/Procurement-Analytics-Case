@@ -62,8 +62,7 @@ display(ci.round(3))
 #   L1 sets unhelpful features to exactly zero.
 #
 # Suppliers, countries and PO types were already compared one by one in 2.4: only the supplier
-# (`risk_score`, its history) stands out there; the model keeps `risk_score` and adds almost
-# nothing from the supplier's own history.
+# (`risk_score`, its history) stands out there; the model below shows which of them it keeps.
 
 # %%
 GROUPS = {"supplier risk_score": ["risk_score"],
@@ -131,8 +130,9 @@ print(f"{(lr.coef_[0] != 0).sum()} of {lr.coef_.shape[1]} model columns are non-
 # what to check: a supplier with recent severe problems → call and confirm the date; a supplier
 # with quality history → plan an incoming inspection.
 #
-# Example: the top of the list in the first test week (outcome shown for illustration only – it is
-# not known when the list is produced).
+# Example: the alarms of the first test week, highest expected loss first (outcome shown for
+# illustration only – it is not known when the list is produced). Most alarms are false alarms
+# (precision ≈ 28 %): the list says where a check is worth the time, not which PO will fail.
 
 # %%
 X_te = prep.transform(test_df)
@@ -153,7 +153,7 @@ alarm_list = (pd.DataFrame({"ebeln": test_df.ebeln, "created": test_df.bedat.dt.
                             "po_value_eur": test_df.po_value.round(0), "risk_prob": p_main.round(2),
                             "expected_loss_eur": score_el.round(0), "alarm": flag_el,
                             "outcome_risky": y_te.astype(bool)})
-              [week.values].sort_values("expected_loss_eur", ascending=False).head(10))
+              [week.values & flag_el].sort_values("expected_loss_eur", ascending=False))
 alarm_list["why"] = [reasons(i) for i in alarm_list.index]
 print(f"first test week: {week.sum()} new POs, {flag_el[week.values].sum()} alarms")
 display(alarm_list)
@@ -173,10 +173,9 @@ display(alarm_list)
 # model keeps only a handful of inputs and drops country, supplier group and – surprisingly –
 # almost all of the supplier's own problem history (it adds nothing beyond `risk_score` here).
 # How *much* is at stake comes from the PO value, which is why it is the biggest € driver while
-# it barely changes the probability. The template text adds a little through one component made of
-# generic words (see its correlation with the number of items above). The buyers' free-text risk
-# notes would predict almost perfectly but are treated as leakage (E12); clarifying when they are
-# written is the most valuable open question for the customer.
+# it barely changes the probability. Lead time enters only weakly. The template text adds a little
+# through one component made of generic words (see its correlation with the number of items
+# above). The risk notes stay excluded (E12, see section 6).
 #
 # **Use.** A weekly ranked check list with reasons, sized to the team's capacity (4.8), plus a
 # feedback loop: buyers record what they did and what happened, which gives the labels to measure

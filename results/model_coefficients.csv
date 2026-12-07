@@ -1,6 +1,6 @@
 ,coef,odds_ratio_per_sd,meaning
-risk_score,0.4055165234971469,1.5000771250661644,"Supplier risk attribute 1–5 from master data (origin unknown, E8)"
-truncatedsvd0,0.19518959637886676,1.2155414268966094,TF-IDF text component
-lead_time_mean,0.056171807399748336,1.057779402454497,Average requested lead time in days
-sup_quality_rate_hist,0.011885739800050464,1.0119566558902378,Severe quality issues per earlier PO of the supplier (shrunk)
-sup_bukrs_risk_rate_hist,0.003486619386835991,1.003492704714562,Risk history of this supplier with this company code
+risk_score,0.40551951662560815,1.500081614996421,"Supplier risk attribute 1–5 from master data (origin unknown, E8)"
+truncatedsvd0,0.1951890028384782,1.2155407054238925,TF-IDF text component
+lead_time_mean,0.05617102995195169,1.057778580086551,Average requested lead time in days
+sup_quality_rate_hist,0.011897626516087799,1.0119686848031404,Severe quality issues per earlier PO of the supplier (shrunk)
+sup_bukrs_risk_rate_hist,0.0034930973474393235,1.0034992053218244,Risk history of this supplier with this company code

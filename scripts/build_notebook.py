@@ -49,8 +49,10 @@ def edit_template(cell: dict) -> dict:
     for old, new in TASK_HEADINGS.items():
         if src.startswith(old):  # task brief: number like the other sections, sub-headings as bold text
             lines = src.splitlines(keepends=True)
-            body = "".join(re.sub(r"^### (.+?)\s*$", r"**\1**\n", l) for l in lines[1:])
+            body = "".join(re.sub(r"^### (?:\d\.\d )?(.+?)\s*$", r"**\1**\n", l) for l in lines[1:])
             src = lines[0].replace(old, new) + "\n*Task brief from the case:*\n" + body
+    # brief sub-headings without numbers, so they do not clash with the analysis sections
+    src = re.sub(r"^\*\*\d\.\d (.+?)\*\*\s*$", r"**\1**", src, flags=re.M)
     cell["source"] = src.rstrip("\n").splitlines(keepends=True)
     return cell
 

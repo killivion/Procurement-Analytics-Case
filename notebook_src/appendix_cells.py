@@ -95,10 +95,10 @@ save(fig, "sensitivity_grid")
 # | E6 | Baselines → L1 logistic regression → gradient boosting; main model L1 logit + TF-IDF | 4.5 |
 # | E7 | Headline metric: € net value; threshold set on validation; alarms ranked by expected loss | 4.6 |
 # | E8 | Supplier `risk_score` used as a feature; origin unknown (assumption), ablation without it | 4.5 |
-# | E9 | PO value = Σ quantity × price (`price` assumed to be the unit price) | 1.4 |
+# | E9 | PO value = Σ quantity × price (`price` assumed to be the unit price) | 2.2 (A11 in 4.6) |
 # | E11 | Scope: only POs with ≥ 1 item (732 empty POs excluded) | 2.2 |
 # | E12 | Buyers' risk notes are treated as leakage and not used | 3.1 |
 # | E13 | Feature pre-selection on training data (signal test, one feature per correlated group) | 4.2 |
 # | E14 | € cost of a risky PO weighted by severity; all assumptions A1–A14 in one cell | 4.6 |
 #
-# (E10 concerns the slide language and is not part of this notebook.)
+# (E10 is not used in this notebook.)

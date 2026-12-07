@@ -151,9 +151,9 @@ display(texts[["po_text"]].head(3).style.set_properties(**{"text-align": "left"}
 # Each distinct sentence is embedded once. A PO is represented by its header embedding plus the
 # mean of its item embeddings (768 dimensions). Embedding sentence by sentence avoids the
 # encoder's 128-token limit, which a long concatenated `po_text` would exceed. The embedding step has no
-# trainable parameters; the dimensionality reduction (PCA) is fitted inside each training fold in Task 4.
+# trainable parameters; the dimensionality reduction (PCA) is fitted inside each training fold (4.3).
 #
-# As a simpler alternative, Task 4 also tries **TF-IDF** on `po_text` (words and word pairs,
+# As a simpler alternative, section 4 also tries **TF-IDF** on `po_text` (words and word pairs,
 # reduced to a few components inside each fold). Both variants compete in the cross-validation.
 
 # %%

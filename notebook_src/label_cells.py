@@ -3,7 +3,7 @@
 #
 # These choices follow from the business question, not from the data, so they are fixed first.
 #
-# - **When is a PO scored? At creation (`bedat`).** This is the earliest moment at which header,
+# - **When is a PO scored? At creation (`bedat`, E2).** This is the earliest moment at which header,
 #   items and supplier are known, and problem events follow 3–75 days later (1.5) – enough time
 #   to act: confirm the date, expedite, prepare a backup supplier or an incoming inspection.
 #   The same score could be shown even earlier, *while the buyer drafts the PO*: all inputs are
@@ -13,10 +13,10 @@
 # - **What may be a feature?** Only what is known at creation: EKKO, EKPO, LFA1 and the history of
 #   *earlier* POs. The PO's own events (and their comments) are its outcome – they define the
 #   label and are never features (leakage, E3).
-# - **Time-based split.** Training Jan–Nov 2024, test Dec 2024 – Mar 2025, used once at the end.
+# - **Time-based split (E4).** Training Jan–Nov 2024, test Dec 2024 – Mar 2025, used once at the end.
 #   Every analysis that informs a choice (label threshold, features, model, alarm threshold) uses
 #   the training period only. A random split would let the model learn from the future.
-# - **Success is measured in €, under the team's capacity.** An alarm costs buyer time, a caught
+# - **Success is measured in €, under the team's capacity (E7).** An alarm costs buyer time, a caught
 #   problem saves part of its cost; the alarm threshold is set for net value (4.6), with explicit,
 #   labelled assumptions.
 
@@ -34,7 +34,7 @@
 # - Severity 1–2 problems are minor (e.g. a short delay absorbed by buffer); they would not
 #   justify an escalation, an alternative supplier or extra safety stock. Flagging them would
 #   spend the procurement team's attention on noise.
-# - Severity ≥ 3 still leaves ~15 % positives (~650 POs) – enough to train and evaluate a model.
+# - Severity ≥ 3 still leaves ~16 % positives (493 training POs) – enough to train and evaluate a model.
 # - The supplier signal (risk_score 4–5 vs 1–2) is clearly stronger at ≥ 3 than at ≥ 1, i.e. the
 #   label captures something systematic rather than random small incidents (figure below).
 # - ≥ 3 is the natural break in the data: POs that carry a risk note in their text (a buyer's warning sentence, see 3.1)
@@ -136,7 +136,7 @@ save(fig, "fig06_label_threshold")
 # A first look at what goes together with risky POs, before any model: the risky share per
 # group with 95 % intervals (dashed line = overall share; a group whose interval crosses the line
 # is not distinguishable from average). Three views: categorical attributes, the supplier, and
-# size / lead time. The text is analysed in Task 3; the full candidate list is screened in 4.2.
+# size / lead time. The text is analysed in section 3; the full candidate list is screened in 4.2.
 
 # %%
 def rate_table(df, col):
@@ -168,7 +168,7 @@ save(fig, "fig08_risk_by_category")
 # %% [markdown]
 # **The supplier.** If suppliers have a persistent risk level, the share of risky POs a supplier
 # had *in the past* is a leakage-free feature at PO creation (decision E2/E3). Check: supplier
-# risky share in Jan–Jun vs. Jul–Nov 2024. With ~12 POs per supplier and half-year the shares are
+# risky share in Jan–Jun vs. Jul–Nov 2024. With only ~8 POs per supplier and half-year the shares are
 # noisy, so the history feature is smoothed towards the overall rate (4.2).
 
 # %%
@@ -253,4 +253,4 @@ save(fig, "fig10_numeric_drivers")
 #   23 % with six). Value and quantity grow with the item count and show the same trend; lead
 #   time hardly matters. The value also decides *how much* is at stake – it returns in the € business
 #   case (4.6).
-# - The text templates (Task 3) add the order and material type.
+# - The text templates (section 3) add the order and material type.

@@ -159,7 +159,7 @@ EDA.update(n_suppliers=len(lfa1), n_pos=len(ekko), n_items=len(ekpo), n_events=l
 #
 # **Process view.** A PO is created (`bedat`), released and sent to the supplier. Afterwards
 # routine events (reminder, goods receipt, invoice match) and – for some POs – problem events
-# follow, within about 90 days. The model scores a PO at creation, so these events are still ahead:
+# follow: problem events 3–75 days after creation, routine events up to 90 days. The model scores a PO at creation, so these events are still ahead:
 # they define the label, never a feature.
 
 # %%
