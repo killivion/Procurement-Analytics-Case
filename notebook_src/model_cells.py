@@ -217,8 +217,15 @@ display(cv_results.round(3))
 #
 # The threshold is the score cut-off that maximises net value on the **pooled out-of-fold scores**
 # (Jun–Nov 2024) while staying within the capacity. The test period is used only after this choice.
+#
+# **Two ways to rank the alarms.** (a) by risk probability; (b) by **expected loss** =
+# probability × expected cost *if* the PO turns risky. The expected cost comes from a simple linear
+# model on the PO value (known at creation), fitted only on risky training POs (per fold in CV).
+# Ranking (b) spends the limited review capacity where the most money is at stake.
 
 # %%
+from sklearn.linear_model import LinearRegression
+
 BUSINESS_ASSUMPTIONS = {  # all ASSUMPTIONS, see PLAN.md §10
     "hourly_rate_eur": 45.0,                                        # A1
     "review_hours": 0.5,                                            # A2 (check of one alarm)
@@ -245,31 +252,52 @@ assert ((data.cost > 0) == (data.po_risk_label == 1)).all()
 train_df["cost"] = train_df.ebeln.map(po_cost).fillna(0.0).values
 test_df = data[~data.is_train].reset_index(drop=True)
 
-def net_value(y, cost, flag, avoidable=BA["avoidable"]):
-    return avoidable * cost[flag & (y == 1)].sum() - flag.sum() * ALARM_COST
+def net_value(y, cost, flag, avoidable=BA["avoidable"], alarm_cost=ALARM_COST):
+    return avoidable * cost[flag & (y == 1)].sum() - flag.sum() * alarm_cost
 
-def max_value(y, cost, avoidable=BA["avoidable"]):
-    return avoidable * cost[y == 1].sum() - (y == 1).sum() * ALARM_COST
+def max_value(y, cost, avoidable=BA["avoidable"], alarm_cost=ALARM_COST):
+    return avoidable * cost[y == 1].sum() - (y == 1).sum() * alarm_cost
 
-def best_threshold(y, cost, p, max_share=BA["capacity_share"]):
+def best_threshold(y, cost, score, max_share=BA["capacity_share"], **kw):
     """Score cut-off that maximises net value, flagging at most `max_share` of POs (capacity, A13)."""
-    grid = np.unique(np.quantile(p, np.linspace(0, 1, 401)))
-    grid = grid[[(p >= t).mean() <= max_share for t in grid]]
-    values = [net_value(y, cost, p >= t) for t in grid]
+    grid = np.unique(np.quantile(score, np.linspace(0, 1, 401)))
+    grid = grid[[(score >= t).mean() <= max_share for t in grid]]
+    values = [net_value(y, cost, score >= t, **kw) for t in grid]
     return grid[int(np.argmax(values))], grid, np.array(values)
+
+def fit_cost_model(df):
+    """Expected cost of a PO *if* it turns risky, from its value (known at creation).
+    Fitted on the risky POs of the given (training) data only."""
+    risky = df[df.po_risk_label == 1]
+    return LinearRegression().fit(risky[["po_value"]], risky.cost)
+
+def expected_cost(model, df):
+    return np.clip(model.predict(df[["po_value"]]), 0, None)
 
 MAIN = "L1 logit C=0.03 | tfidf-10"
 BASE = "baseline: risk_score"
+MAIN_EL = f"{MAIN} | ranked by expected loss"
 pooled = OOF[MAIN].notna()
 y_val, c_val = train_df.loc[pooled, "po_risk_label"].values, train_df.loc[pooled, "cost"].values
+
+# expected loss = P(risky) × expected cost if risky; the cost model is refitted per fold (no look-ahead)
+exp_cost_oof = pd.Series(np.nan, index=train_df.index)
+for tr, va, _ in time_folds(train_df):
+    exp_cost_oof[va] = expected_cost(fit_cost_model(train_df.loc[tr]), train_df.loc[va])
+SCORES_VAL = {MAIN: OOF[MAIN][pooled].values, MAIN_EL: (OOF[MAIN] * exp_cost_oof)[pooled].values,
+              BASE: OOF[BASE][pooled].values}
+
 THRESHOLDS, curves = {}, {}
-for name in [MAIN, BASE]:
-    THRESHOLDS[name], grid, vals = best_threshold(y_val, c_val, OOF[name][pooled].values)
+for name, score in SCORES_VAL.items():
+    THRESHOLDS[name], grid, vals = best_threshold(y_val, c_val, score)
     curves[name] = (grid, vals)
-    flag = OOF[name][pooled].values >= THRESHOLDS[name]
-    print(f"{name:28s} threshold {THRESHOLDS[name]:.3f}: {flag.mean():.0%} of POs flagged, "
+    flag = score >= THRESHOLDS[name]
+    print(f"{name:52s} {flag.mean():.0%} of POs flagged, precision {y_val[flag].mean():.0%}, "
           f"net value {net_value(y_val, c_val, flag):,.0f} € "
           f"({net_value(y_val, c_val, flag) / max_value(y_val, c_val):.0%} of max) on Jun–Nov 2024")
+r = train_df[train_df.po_risk_label == 1]
+print(f"cost model (risky train POs): cost ≈ {fit_cost_model(train_df).intercept_:,.0f} € + "
+      f"{fit_cost_model(train_df).coef_[0]:.3f} × PO value; R² {fit_cost_model(train_df).score(r[['po_value']], r.cost):.2f}")
 print(f"average cost of a risky PO (train): {train_df.loc[train_df.po_risk_label == 1, 'cost'].mean():,.0f} €, "
       f"cost per alarm (check + action): {ALARM_COST:.2f} €; capacity: at most {BA['capacity_share']:.0%} of POs flagged")
 
@@ -281,14 +309,18 @@ print(f"average cost of a risky PO (train): {train_df.loc[train_df.po_risk_label
 # cost (A9).
 
 # %%
-FINAL = {}
+FINAL, P_TE = {}, {}
 metric_rows, value_rows = [], []
 y_te, c_te = test_df.po_risk_label.values, test_df.cost.values
 for name in [MAIN, BASE]:
     fkw, clf = CANDIDATES[name]
     FINAL[name] = Pipeline([("prep", make_features(**fkw)), ("clf", clone(clf))]).fit(train_df, train_df.po_risk_label)
-    p = FINAL[name].predict_proba(test_df)[:, 1]
-    flag = p >= THRESHOLDS[name]
+    P_TE[name] = FINAL[name].predict_proba(test_df)[:, 1]
+COST_MODEL = fit_cost_model(train_df)
+SCORES_TE = {MAIN: P_TE[MAIN], MAIN_EL: P_TE[MAIN] * expected_cost(COST_MODEL, test_df), BASE: P_TE[BASE]}
+for name, score in SCORES_TE.items():
+    p = P_TE[BASE if name == BASE else MAIN]
+    flag = score >= THRESHOLDS[name]
     tp, fp = int((flag & (y_te == 1)).sum()), int((flag & (y_te == 0)).sum())
     metric_rows.append({"model": name, "pr_auc": average_precision_score(y_te, p), "roc_auc": roc_auc_score(y_te, p),
                         "recall_top20": recall_at_top(y_te, p), "threshold": THRESHOLDS[name],
@@ -318,3 +350,98 @@ business_value = {
 print(f"Test: {len(test_df):,} POs, {int(y_te.sum())} risky, total risk cost {c_te.sum():,.0f} € (≈ {months:.1f} months)")
 display(test_metrics.round(3))
 display(test_value.round(3))
+
+# %% [markdown]
+# ### 4.6 How much review is useful? Net value vs. review capacity
+#
+# Each curve flags the top x % of POs by a ranking and shows the net value (A1–A12, 50 % avoidable).
+# Read it on the validation period (where decisions are made); the test period confirms it.
+# The dotted line is the assumed capacity (A13, 20 %).
+
+# %%
+SHARES = np.round(np.arange(0.01, 0.505, 0.01), 2)
+
+def value_at_share(y, cost, score, share, avoidable=BA["avoidable"], alarm_cost=ALARM_COST):
+    flag = np.zeros(len(score), dtype=bool)
+    flag[np.argsort(-score)[: int(round(share * len(score)))]] = True
+    return net_value(y, cost, flag, avoidable, alarm_cost)
+
+RANKINGS = {MAIN_EL: ("model, ranked by expected loss", C_DARK), MAIN: ("model, ranked by risk probability", C_TEAL),
+            BASE: ("risk_score alone", C_SAGE)}
+cap_rows = []
+for period, y, c, scores in [("validation Jun–Nov 2024", y_val, c_val, SCORES_VAL), ("test Dec 2024–Mar 2025", y_te, c_te, SCORES_TE)]:
+    for s in SHARES:
+        for name in RANKINGS:
+            cap_rows.append({"period": period, "ranking": name, "share": s, "net_value_eur": value_at_share(y, c, scores[name], s)})
+        cap_rows.append({"period": period, "ranking": "random", "share": s,
+                         "net_value_eur": s * (BA["avoidable"] * c[y == 1].sum() - len(y) * ALARM_COST)})
+capacity_curve = pd.DataFrame(cap_rows)
+capacity_curve.to_csv(RES_DIR / "capacity_curve.csv", index=False)
+
+fig, axes = plt.subplots(1, 2, figsize=(12, 4.6))
+for ax, (period, d) in zip(axes, capacity_curve.groupby("period", sort=False)):
+    for name, (label, color) in [*RANKINGS.items(), ("random", ("random selection", C_GREY))]:
+        line = d[d.ranking == name]
+        ax.plot(line.share * 100, line.net_value_eur / 1000, color=color, lw=2, ls="--" if name == "random" else "-")
+        ax.annotate(label, (line.share.iloc[-1] * 100, line.net_value_eur.iloc[-1] / 1000), xytext=(4, 0),
+                    textcoords="offset points", va="center", fontsize=9, color=C_INK2)
+    best = d[d.ranking == MAIN_EL].loc[lambda x: x.net_value_eur.idxmax()]
+    ax.plot(best.share * 100, best.net_value_eur / 1000, "o", ms=8, color=C_DARK, mec="white", mew=2)
+    ax.text(0.02, 0.98, f"● peak (expected-loss ranking): {best.share:.0%} reviewed, {best.net_value_eur / 1000:,.1f} k€",
+            transform=ax.transAxes, va="top", fontsize=9, color=C_INK)
+    ax.set_ylim(top=d.net_value_eur.max() / 1000 * 1.2)  # headroom for the peak note
+    ax.axvline(BA["capacity_share"] * 100, color=C_INK2, ls=":", lw=1)
+    ax.axhline(0, color=C_GREY, lw=1)
+    ax.set(title=period, xlabel="POs reviewed (% of all POs, highest-ranked first)", xlim=(0, 70))
+axes[0].set_ylabel("net value (k€)")
+fig.suptitle("The first 10 % of reviews earn most of the value; returns flatten beyond ~20–30 %", x=0.01, ha="left",
+             fontsize=13, fontweight="bold")
+fig.tight_layout()
+save(fig, "capacity_curve")
+
+peaks = (capacity_curve.loc[capacity_curve.groupby(["period", "ranking"]).net_value_eur.idxmax()]
+         .pivot(index="ranking", columns="period", values=["share", "net_value_eur"]))
+display(peaks.round(2))
+
+# %% [markdown]
+# ### 4.7 Sensitivity: does the case hold under other assumptions?
+#
+# For each pair of *avoidable share* (A9) and *hours per alarm* (A2 + A12) the threshold is chosen
+# again on the validation period (expected-loss ranking, capacity 20 %) and the test net value is
+# reported. The framed cell is the base case.
+
+# %%
+AVOIDABLE_GRID = np.round(np.arange(0.1, 0.95, 0.1), 1)
+HOURS_GRID = [0.5, 1.0, 1.5, 2.0, 3.0]
+sens_rows = []
+for a in AVOIDABLE_GRID:
+    for h in HOURS_GRID:
+        kw = {"avoidable": a, "alarm_cost": h * BA["hourly_rate_eur"]}
+        t, _, _ = best_threshold(y_val, c_val, SCORES_VAL[MAIN_EL], **kw)
+        flag = SCORES_TE[MAIN_EL] >= t
+        sens_rows.append({"avoidable": a, "alarm_hours": h, "alarm_cost_eur": kw["alarm_cost"], "alarm_rate": flag.mean(),
+                          "net_value_eur": net_value(y_te, c_te, flag, **kw)})
+sensitivity = pd.DataFrame(sens_rows)
+sensitivity.to_csv(RES_DIR / "sensitivity_grid.csv", index=False)
+
+from matplotlib.colors import LinearSegmentedColormap, TwoSlopeNorm
+from matplotlib.patches import Rectangle
+
+grid = sensitivity.pivot(index="alarm_hours", columns="avoidable", values="net_value_eur") / 1000
+lim = np.abs(grid.values).max()
+cmap = LinearSegmentedColormap.from_list("div", ["#B5651D", "#F2F2F2", C_DARK])
+fig, ax = plt.subplots(figsize=(9, 3.8))
+ax.imshow(grid.values, cmap=cmap, norm=TwoSlopeNorm(0, -lim, lim), aspect="auto")
+for i, h in enumerate(grid.index):
+    for j, a in enumerate(grid.columns):
+        v = grid.iloc[i, j]
+        ax.text(j, i, f"{v:+.1f}", ha="center", va="center", fontsize=9, color="white" if abs(v) > 0.55 * lim else C_INK)
+bi, bj = HOURS_GRID.index(BA["review_hours"] + BA["action_hours"]), list(AVOIDABLE_GRID).index(BA["avoidable"])
+ax.add_patch(Rectangle((bj - 0.5, bi - 0.5), 1, 1, fill=False, ec=C_INK, lw=2))
+ax.set_xticks(range(len(grid.columns)), [f"{a:.0%}" for a in grid.columns])
+ax.set_yticks(range(len(grid.index)), [f"{h:g} h ({h * BA['hourly_rate_eur']:.0f} €)" for h in grid.index])
+ax.set(xlabel="share of a risky PO's cost avoided by an early alarm (A9)", ylabel="work per alarm (A2 + A12)")
+ax.grid(False)
+ax.set_title("Test net value (k€, Dec 2024–Mar 2025) under other assumptions; framed = base case")
+fig.tight_layout()
+save(fig, "sensitivity_grid")

@@ -53,6 +53,24 @@
       "share_of_max": 0.1994
     },
     {
+      "model": "L1 logit C=0.03 | tfidf-10 | ranked by expected loss",
+      "avoidable": 0.25,
+      "net_value_eur": 3182.9842,
+      "share_of_max": 0.1186
+    },
+    {
+      "model": "L1 logit C=0.03 | tfidf-10 | ranked by expected loss",
+      "avoidable": 0.5,
+      "net_value_eur": 18448.4684,
+      "share_of_max": 0.2843
+    },
+    {
+      "model": "L1 logit C=0.03 | tfidf-10 | ranked by expected loss",
+      "avoidable": 0.75,
+      "net_value_eur": 33713.9526,
+      "share_of_max": 0.3275
+    },
+    {
       "model": "baseline: risk_score",
       "avoidable": 0.25,
       "net_value_eur": -775.1378,
