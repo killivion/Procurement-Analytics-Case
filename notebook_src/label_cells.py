@@ -43,11 +43,11 @@
 # The threshold is chosen on the **training period only**; the figure after the next cell shows
 # the alternatives s = 1…5.
 #
-# ### 2.2 + 2.3 PO-level dataset: item aggregates joined with header and supplier
+# ### 2.2 PO-level dataset: item aggregates joined with header and supplier
 #
 # One row per PO (`ebeln`): the EKKO header, joined with the supplier (LFA1) and these item
 # aggregates from EKPO: number of items, total quantity, total value (Σ quantity × price,
-# assumption E9), mean and shortest requested lead time (`eindt − bedat`; the shortest lead time
+# decision E9, assumption A11), mean and shortest requested lead time (`eindt − bedat`; the shortest lead time
 # is the earliest delivery date relative to creation). The label is added from PO_EVENTS. Event
 # columns are prefixed `out_` and never used as features.
 #
@@ -131,7 +131,7 @@ fig.tight_layout()
 save(fig, "fig06_label_threshold")
 
 # %% [markdown]
-# ### 2.4 Which features could be useful? (training period only)
+# ### 2.3 Which features could be useful? (training period only)
 #
 # A first look at what goes together with risky POs, before any model: the risky share per
 # group with 95 % intervals (dashed line = overall share; a group whose interval crosses the line

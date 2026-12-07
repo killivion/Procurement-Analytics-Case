@@ -1,7 +1,7 @@
 """Download the four case tables from Supabase into data/*.csv (data/ is gitignored).
 
 Usage: python scripts/load_data.py
-Uses the public publishable key from the case notebook (00_getting_started.ipynb).
+Uses the public publishable key from the case template (see the Supabase cell in po_risk_scoring.ipynb).
 """
 from pathlib import Path
 

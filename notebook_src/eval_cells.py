@@ -61,7 +61,7 @@ display(ci.round(3))
 # - **Coefficients** of the L1 logit (standardised inputs): sign and size of each feature's effect;
 #   L1 sets unhelpful features to exactly zero.
 #
-# Suppliers, countries and PO types were already compared one by one in 2.4: only the supplier
+# Suppliers, countries and PO types were already compared one by one in 2.3: only the supplier
 # (`risk_score`, its history) stands out there; the model below shows which of them it keeps.
 
 # %%

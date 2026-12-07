@@ -25,7 +25,7 @@
 # %% [markdown]
 # ## 0 – Setup and Data Loading
 #
-# **How this notebook is organised** (it follows the case skeleton):
+# **How this notebook is organised** (it follows the five tasks of the case):
 #
 # | Section | Content |
 # |---|---|

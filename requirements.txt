@@ -3,10 +3,10 @@ pandas
 numpy
 requests
 scikit-learn
-lightgbm
+scipy
 sentence-transformers
 matplotlib
 seaborn
-python-pptx
+python-pptx  # slide deck only
 jupyter
 ipykernel

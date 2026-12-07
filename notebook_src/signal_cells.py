@@ -21,7 +21,7 @@
 # **Candidates (all known at `bedat`):**
 # - *EKKO / LFA1 columns* as they are, plus `supplier_group`: the 200 supplier numbers share
 #   20 names, which are 10 company groups in a German and an English variant.
-# - *EKPO aggregates* per PO: counts, quantity, value (assumption E9), lead time.
+# - *EKPO aggregates* per PO: counts, quantity, value (decision E9, assumption A11), lead time.
 # - *Text template slots*: order type, material category and language, extracted from the
 #   templates with fixed DE/EN dictionaries.
 # - *Supplier history*, computed **time-correctly**: for a PO created on day `t`, only POs created
@@ -180,7 +180,7 @@ FEATURES = {  # name: (source, kind, short explanation)
     "release_indicator": ("EKKO", "bin", "PO approved; timing doubtful – may be set after creation"),
     "n_items": ("EKPO", "num", "Number of item lines in the PO"),
     "total_qty": ("EKPO", "num", "Sum of ordered quantity over all items"),
-    "po_value": ("EKPO", "num", "PO value = Σ quantity × price (assumption E9)"),
+    "po_value": ("EKPO", "num", "PO value = Σ quantity × price (decision E9, assumption A11)"),
     "max_item_value": ("EKPO", "num", "Value of the most expensive item"),
     "value_per_item": ("EKPO", "num", "PO value / number of items"),
     "lead_time_min": ("EKPO", "num", "Shortest requested lead time (eindt − bedat) in days"),

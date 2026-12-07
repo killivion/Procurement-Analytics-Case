@@ -30,7 +30,7 @@ plt.rcParams.update({
 })
 
 def save(fig, name):
-    """Save a figure for the slides/logbook and show it inline."""
+    """Save a figure to figures/ and show it inline."""
     fig.savefig(FIG_DIR / f"{name}.png")
     plt.show()
 

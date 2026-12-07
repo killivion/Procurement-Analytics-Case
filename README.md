@@ -28,6 +28,7 @@ interpretation and next steps.
 
 ```
 python -m venv .venv
+.venv/Scripts/python -m pip install torch --index-url https://download.pytorch.org/whl/cpu   # optional: CPU-only torch
 .venv/Scripts/python -m pip install -r requirements.txt
 .venv/Scripts/python scripts/build_notebook.py        # only after editing notebook_src/
 .venv/Scripts/jupyter nbconvert --to notebook --execute --inplace po_risk_scoring.ipynb
