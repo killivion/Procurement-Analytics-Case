@@ -1,0 +1,90 @@
+{
+  "assumptions": {
+    "hourly_rate_eur": 45.0,
+    "review_hours": 0.5,
+    "handling_hours": {
+      "3": 4,
+      "4": 6,
+      "5": 10
+    },
+    "value_share": {
+      "LATE_DELIVERY": 0.1,
+      "QUALITY_ISSUE": 0.15,
+      "VENDOR_NOT_RESPONDING": 0.05
+    },
+    "severity_weight": {
+      "3": 1.0,
+      "4": 1.5,
+      "5": 2.5
+    },
+    "value_cap": 0.5,
+    "avoidable": 0.5,
+    "avoidable_sensitivity": [
+      0.25,
+      0.5,
+      0.75
+    ]
+  },
+  "review_cost_eur": 22.5,
+  "main_model": "L1 logit C=0.03 | tfidf-10",
+  "test_months": 3.9,
+  "test_pos": 1146,
+  "test_risky": 166,
+  "test_total_risk_cost_eur": 152207.255,
+  "net_value": [
+    {
+      "model": "L1 logit C=0.03 | tfidf-10",
+      "avoidable": 0.25,
+      "net_value_eur": 15474.2324,
+      "share_of_max": 0.4509
+    },
+    {
+      "model": "L1 logit C=0.03 | tfidf-10",
+      "avoidable": 0.5,
+      "net_value_eur": 51175.9649,
+      "share_of_max": 0.7072
+    },
+    {
+      "model": "L1 logit C=0.03 | tfidf-10",
+      "avoidable": 0.75,
+      "net_value_eur": 86877.6973,
+      "share_of_max": 0.7868
+    },
+    {
+      "model": "baseline: risk_score",
+      "avoidable": 0.25,
+      "net_value_eur": 14379.0354,
+      "share_of_max": 0.419
+    },
+    {
+      "model": "baseline: risk_score",
+      "avoidable": 0.5,
+      "net_value_eur": 46578.0708,
+      "share_of_max": 0.6436
+    },
+    {
+      "model": "baseline: risk_score",
+      "avoidable": 0.75,
+      "net_value_eur": 78777.1061,
+      "share_of_max": 0.7134
+    },
+    {
+      "model": "benchmark: review all POs",
+      "avoidable": 0.25,
+      "net_value_eur": 12266.8138,
+      "share_of_max": 0.3575
+    },
+    {
+      "model": "benchmark: review all POs",
+      "avoidable": 0.5,
+      "net_value_eur": 50318.6275,
+      "share_of_max": 0.6953
+    },
+    {
+      "model": "benchmark: review all POs",
+      "avoidable": 0.75,
+      "net_value_eur": 88370.4412,
+      "share_of_max": 0.8003
+    }
+  ]
+}

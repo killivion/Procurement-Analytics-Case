@@ -69,7 +69,13 @@ for variant in ["emb", "tfidf", None]:
 # training fold; below we measure how much this matters.
 
 # %%
+import warnings
+
 from sklearn.base import clone
+
+# sklearn ≥ 1.8 deprecates `penalty`; we keep it because Colab may ship an older sklearn
+warnings.filterwarnings("ignore", message=".*penalty.*", category=FutureWarning)
+warnings.filterwarnings("ignore", message="Inconsistent values: penalty", category=UserWarning)
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import average_precision_score, roc_auc_score
 from sklearn.pipeline import Pipeline
@@ -190,3 +196,115 @@ cv_results = pd.DataFrame(cv_rows).sort_values("pr_auc", ascending=False).reset_
 cv_results.to_csv(RES_DIR / "cv_model_comparison.csv", index=False)
 print(f"base rate (random PR-AUC) in validation blocks: {train_df.loc[pooled, 'po_risk_label'].mean():.3f}")
 display(cv_results.round(3))
+
+# %% [markdown]
+# **Main model (decision E6, 2026-12-07): L1 logistic regression, C = 0.03, structured features +
+# TF-IDF text (10 components)** – best mean CV PR-AUC. Its lead over simpler variants and over
+# `risk_score` alone is within the fold-to-fold noise; this is reported, not hidden.
+#
+# ### 4.4 Business value and alarm threshold (decisions E7, E14)
+#
+# **All values below are assumptions** (PLAN.md §10, A1–A11). The cost of a risky PO is computed
+# from its *outcome* events – for evaluation only, never as a feature:
+#
+# cost = handling hours[max severity] × hourly rate + min(Σ over problem types: value share × severity weight, cap) × PO value
+#
+# net value = avoidable share × cost of the risky POs that were flagged − number of alarms × review cost
+#
+# The threshold is the score cut-off that maximises net value on the **pooled out-of-fold scores**
+# (Jun–Nov 2024). The test period is used only after this choice.
+
+# %%
+BUSINESS_ASSUMPTIONS = {  # all ASSUMPTIONS, see PLAN.md §10
+    "hourly_rate_eur": 45.0,                                        # A1
+    "review_hours": 0.5,                                            # A2
+    "handling_hours": {3: 4, 4: 6, 5: 10},                          # A3
+    "value_share": {"LATE_DELIVERY": 0.10, "QUALITY_ISSUE": 0.15,   # A4, A5
+                    "VENDOR_NOT_RESPONDING": 0.05},                 # A6
+    "severity_weight": {3: 1.0, 4: 1.5, 5: 2.5},                    # A7
+    "value_cap": 0.50,                                              # A8
+    "avoidable": 0.50, "avoidable_sensitivity": [0.25, 0.50, 0.75], # A9
+}
+BA = BUSINESS_ASSUMPTIONS
+REVIEW_COST = BA["review_hours"] * BA["hourly_rate_eur"]
+
+sev = events[events.is_problem & (events.severity >= RISK_THRESHOLD)]
+per_type = sev.groupby(["ebeln", "event_type"]).severity.max().reset_index()
+per_type["share"] = per_type.event_type.map(BA["value_share"]) * per_type.severity.map(BA["severity_weight"])
+value_share = per_type.groupby("ebeln").share.sum().clip(upper=BA["value_cap"])
+handling = per_type.groupby("ebeln").severity.max().map(BA["handling_hours"]) * BA["hourly_rate_eur"]
+po_cost = (handling + value_share * data.set_index("ebeln").po_value.reindex(value_share.index)).rename("cost")
+data["cost"] = data.ebeln.map(po_cost).fillna(0.0)
+assert ((data.cost > 0) == (data.po_risk_label == 1)).all()
+train_df["cost"] = train_df.ebeln.map(po_cost).fillna(0.0).values
+test_df = data[~data.is_train].reset_index(drop=True)
+
+def net_value(y, cost, flag, avoidable=BA["avoidable"]):
+    return avoidable * cost[flag & (y == 1)].sum() - flag.sum() * REVIEW_COST
+
+def max_value(y, cost, avoidable=BA["avoidable"]):
+    return avoidable * cost[y == 1].sum() - (y == 1).sum() * REVIEW_COST
+
+def best_threshold(y, cost, p):
+    """Score cut-off that maximises net value (searched over score quantiles)."""
+    grid = np.unique(np.quantile(p, np.linspace(0, 1, 401)))
+    values = [net_value(y, cost, p >= t) for t in grid]
+    return grid[int(np.argmax(values))], grid, np.array(values)
+
+MAIN = "L1 logit C=0.03 | tfidf-10"
+BASE = "baseline: risk_score"
+pooled = OOF[MAIN].notna()
+y_val, c_val = train_df.loc[pooled, "po_risk_label"].values, train_df.loc[pooled, "cost"].values
+THRESHOLDS, curves = {}, {}
+for name in [MAIN, BASE]:
+    THRESHOLDS[name], grid, vals = best_threshold(y_val, c_val, OOF[name][pooled].values)
+    curves[name] = (grid, vals)
+    flag = OOF[name][pooled].values >= THRESHOLDS[name]
+    print(f"{name:28s} threshold {THRESHOLDS[name]:.3f}: {flag.mean():.0%} of POs flagged, "
+          f"net value {net_value(y_val, c_val, flag):,.0f} € "
+          f"({net_value(y_val, c_val, flag) / max_value(y_val, c_val):.0%} of max) on Jun–Nov 2024")
+print(f"average cost of a risky PO (train): {train_df.loc[train_df.po_risk_label == 1, 'cost'].mean():,.0f} €, "
+      f"review cost per alarm: {REVIEW_COST:.2f} €")
+
+# %% [markdown]
+# ### 4.5 Final model and one-time test (Dec 2024 – Mar 2025)
+#
+# The main model and the baseline are refitted on the whole training period and scored once on
+# the test period with the thresholds fixed above. Net value is shown for 25 / 50 / 75 % avoidable
+# cost (A9).
+
+# %%
+FINAL = {}
+metric_rows, value_rows = [], []
+y_te, c_te = test_df.po_risk_label.values, test_df.cost.values
+for name in [MAIN, BASE]:
+    fkw, clf = CANDIDATES[name]
+    FINAL[name] = Pipeline([("prep", make_features(**fkw)), ("clf", clone(clf))]).fit(train_df, train_df.po_risk_label)
+    p = FINAL[name].predict_proba(test_df)[:, 1]
+    flag = p >= THRESHOLDS[name]
+    tp, fp = int((flag & (y_te == 1)).sum()), int((flag & (y_te == 0)).sum())
+    metric_rows.append({"model": name, "pr_auc": average_precision_score(y_te, p), "roc_auc": roc_auc_score(y_te, p),
+                        "recall_top20": recall_at_top(y_te, p), "threshold": THRESHOLDS[name],
+                        "alarms": int(flag.sum()), "alarm_rate": flag.mean(), "precision": tp / max(flag.sum(), 1),
+                        "recall": tp / (y_te == 1).sum(), "true_pos": tp, "false_pos": fp,
+                        "false_neg": int(((~flag) & (y_te == 1)).sum())})
+    for a in BA["avoidable_sensitivity"]:
+        v = net_value(y_te, c_te, flag, a)
+        value_rows.append({"model": name, "avoidable": a, "net_value_eur": v, "share_of_max": v / max_value(y_te, c_te, a)})
+for a in BA["avoidable_sensitivity"]:  # benchmark: review every PO, no model
+    v = net_value(y_te, c_te, np.ones_like(y_te, dtype=bool), a)
+    value_rows.append({"model": "benchmark: review all POs", "avoidable": a, "net_value_eur": v,
+                       "share_of_max": v / max_value(y_te, c_te, a)})
+test_metrics = pd.DataFrame(metric_rows)
+test_value = pd.DataFrame(value_rows)
+test_metrics.to_csv(RES_DIR / "model_metrics.csv", index=False)
+months = (test_df.bedat.max() - test_df.bedat.min()).days / 30.4
+business_value = {
+    "assumptions": BA, "review_cost_eur": REVIEW_COST, "main_model": MAIN, "test_months": round(months, 1),
+    "test_pos": len(test_df), "test_risky": int(y_te.sum()), "test_total_risk_cost_eur": float(c_te.sum()),
+    "net_value": test_value.round(4).to_dict(orient="records"),
+}
+(RES_DIR / "business_value.json").write_text(json.dumps(business_value, indent=2, default=float))
+print(f"Test: {len(test_df):,} POs, {int(y_te.sum())} risky, total risk cost {c_te.sum():,.0f} € (≈ {months:.1f} months)")
+display(test_metrics.round(3))
+display(test_value.round(3))

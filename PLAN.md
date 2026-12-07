@@ -121,6 +121,7 @@ Status-Werte: ✅ entschieden, 🔶 Vorschlag (bestätigen), ❓ offen.
 ### 9.1 Verbesserungen / nächste Schritte (für Folie "Next steps")
 
 - **Besseres Text-Modell für DE/EN-Fachbegriffe:** MiniLM findet nur 75 % der DE→EN-Übersetzungen von Vorlagen (Fachbegriffe wie Befestigungselemente/fasteners liegen weit auseinander). Optionen: (a) Texte vor dem Einbetten ins Englische übersetzen (z. B. Opus-MT / DeepL), (b) Encoder auf Kundendaten feinjustieren (supervised, z. B. mit DE/EN-Paaren der Vorlagen oder mit dem Risiko-Label als Ziel), (c) größeres Domänen-/LLM-Embedding. Nutzen erst prüfen, sobald Texte ein echtes Signal tragen (heute: Vorlagen ohne Signal, F11/F13).
+- **Ein Modell je Problemtyp** (Verspätung, Qualität, keine Rückmeldung) statt eines gemeinsamen Labels: Treiber können sich unterscheiden, und die Maßnahme hängt vom Typ ab (Expediting vs. Wareneingangsprüfung). Braucht mehr Daten je Typ.
 
 ## 10. Business-Case-Annahmen (€-Formel) – die einzige Stelle
 
