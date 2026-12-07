@@ -10,3 +10,4 @@ seaborn
 python-pptx  # slide deck only
 jupyter
 ipykernel
+pypdfium2  # slide previews only
